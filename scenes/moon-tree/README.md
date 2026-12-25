@@ -1,4 +1,6 @@
-# A Christmas tree on the Moon
+# A Christmas tree on the Moon, with a ring
+
+An earlier picture than the one on the front page, whose scene comes with Ray's next version.
 
 A lit fir in deep powder on the floor of a canyon. An astronaut looks up at it. Behind them
 stands a ring a thousand times as tall as the tree, a machine that throws cargo off the Moon,
@@ -15,7 +17,7 @@ less than ten minutes on 4 cores with 16 GB of memory.
 
 ## The large one
 
-The picture on the front page is 2560x1440 with 240 samples a pixel. That is about 13
+The large picture was 2560x1440 with 240 samples a pixel. That is about 13
 core hours, so ten machines shared it. Each takes the whole picture again and again with
 luck of its own and keeps the sum in one file of 30 MB:
 
@@ -30,7 +32,7 @@ cargo run --release -p render --example relay -- join scenes/moon-tree/moon-tree
 python3 scenes/moon-tree/grade.py final.png graded.png
 ```
 
-`grade.py` is the last step of the front page's picture. It treats every pixel by its own color
+`grade.py` is the last step of the large picture. It treats every pixel by its own color
 and place alone: more contrast, gold a little more golden, blue a little cleaner, the wall on the
 right and the corners darker.
 

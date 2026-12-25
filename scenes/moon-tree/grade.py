@@ -1,4 +1,4 @@
-# grade.py IN OUT: the last step of the front page's picture. Contrast, gold a little more golden, blue a
+# grade.py IN OUT: the last step of the large picture. Contrast, gold a little more golden, blue a
 # little cleaner, darker corners: every pixel by its own color and place alone.
 import sys, numpy as np
 from PIL import Image

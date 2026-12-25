@@ -23,6 +23,18 @@ The code in this repository is under the MIT license in [LICENSE](LICENSE), exce
 
 The shine of the plastics in `crates/render/materials` is judged by eye; each file says so.
 
+## The picture on the front page
+
+`docs/moon-tree.jpg` was made with these. The files themselves are not in this repository.
+
+| What | From | Credit |
+|---|---|---|
+| Heights that the mountains start from | LROC NAC digital terrain model NAC_DTM_APOLLO17, 5 m a pixel, through NASA's [Moon Trek](https://trek.nasa.gov/moon/) | NASA/GSFC/Arizona State University |
+| Clouds and seas of the Earth | VIIRS on Suomi NPP, corrected reflectance in true color, September 7, 2017 | We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS) |
+| What is land and what is sea | Blue Marble Next Generation, September 2004 | NASA Earth Observatory (Reto Stöckli) |
+
+Used under NASA's [guidelines for images and media](https://www.nasa.gov/nasa-brand-center/images-and-media/). NASA does not endorse this project.
+
 ## Pictures to compare with
 
 `crates/proof/refs` holds block averages of images that we rendered with [Mitsuba 3](https://github.com/mitsuba-renderer/mitsuba3) (BSD-3-Clause) from our own scenes, and answers from a slow tracer in `crates/proof`. No code, scene or image file of Mitsuba is in this repository. `crates/proof/mitsuba` holds the scripts that made them. All scenes and shaders are our own.

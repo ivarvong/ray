@@ -1,11 +1,12 @@
 # The tree
 
-![The tree](christmas-tree.jpg)
+![The tree](moon-tree.jpg)
 
-A lit Christmas tree in deep powder on the Moon, an astronaut looking up at it, and a ring 1.5 km across, half buried in the canyon behind them. Rendered by Ray at 2560 by 1440, 240 samples a pixel, in about 13 core hours. This copy is 1920 by 1080.
+Someone far from home put up a Christmas tree under the Earth, on a Moon with snow. Rendered by Ray at 3840 by 2160, without noise removal; this copy is 2560 by 1440.
 
-- **All of it is code.** No models, no textures, no image generator. Tree, snow, ring, astronaut and the Earth's clouds are worked out by a program, so nothing in it is a map of a real place, and the continents are invented.
-- **What is not to scale:** the Earth is 2.2 times as large as it looks from the Moon. The Sun has about a tenth of its real brightness, and the light of the Earth and the stars is far too strong, so that snow in the shade shows.
-- **After tracing:** light noise removal, and a lens step that adds the glow around the lamps. Then, outside Ray, a grade for color and contrast.
+- **From NASA data:** the mountains start from the height map of Apollo 17's valley, and the Earth from satellite pictures of September 7, 2017, with that day's hurricanes. Spurs, chutes, small craters and stones are ours, so it is not a view of the real valley. [NOTICES](../NOTICES.md) names the sources.
+- **From code alone:** the fir, needle by needle, the astronaut, the rover, the snow and the boot prints. No models, no other textures, and no image generator.
+- **What is not as in life:** there is no snow on the Moon. The Earth is drawn about three times as wide as it looks from there. The Sun has a tenth of its brightness, so that the tree's own bulbs show, and the light of the Earth is stronger than it is.
+- **After tracing:** light that only one of the sixteen machines had found was spread over its neighborhood, and a strip of 200 by 15 pixels at the far edge of the plain was evened out by a filter. Then, outside Ray, exposure, color, a glow round the brightest points and fine grain, as film would give.
 
-[scenes/moon-tree](../scenes/moon-tree/README.md) says how to make it: two commands, and under ten minutes for a small one.
+**The scene is not here yet.** It needs a snow material and other changes to the engine that come with Ray's next version, and follows with it. [scenes/moon-tree](../scenes/moon-tree/README.md) is an earlier one, with a ring of machinery behind the tree.

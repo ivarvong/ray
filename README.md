@@ -1,8 +1,8 @@
 # Ray
 
-![A lit Christmas tree and an astronaut in deep snow on the Moon, with the Earth behind a giant ring of machinery](docs/christmas-tree.jpg)
+![A lit Christmas tree, an astronaut and a rover on the snowy Moon, with a half Earth in a black sky](docs/moon-tree.jpg)
 
-*Rendered by Ray from code alone: 240 samples a pixel, about 13 core hours, then graded. Light and Earth are not to scale. [More](docs/tree.md)*
+*Rendered by Ray, then graded. The mountains and the Earth use NASA data; the Earth is about three times its real size in the sky. [More](docs/tree.md)*
 
 Ray is a raytracer written from scratch in Rust. It simulates light to turn code into photorealistic pictures.
 
