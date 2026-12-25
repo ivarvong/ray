@@ -3,10 +3,16 @@ on: { workflow_dispatch: { inputs: { os: { description: Where, type: string } } 
 permissions: { contents: read }
 jobs:
   mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        run:
+          - cargo test --locked -p scope -- --nocapture
+          - cargo run --release --locked -p proof -- reference spectra trace look
+          - cargo test --locked --no-fail-fast -p gpu
+          - sh crates/gpu/mac.sh; cat out/gpu/report.txt
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - run: cargo test --locked --no-fail-fast -p scope -- --nocapture
-        continue-on-error: true
-      - run: cargo test --locked -p maths -p render --test same_bits -- --nocapture
+      - run: ${{ matrix.run }}
