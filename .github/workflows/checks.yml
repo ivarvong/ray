@@ -40,7 +40,7 @@ jobs:
           target/release/render image scenes/first.json --size 480x270 --out out
           shasum -a 256 out/*
       - name: Unit tests
-        run: cargo test --locked --workspace --exclude gpu --exclude proof
+        run: cargo test --locked --no-fail-fast --workspace --exclude gpu --exclude proof
       - name: Known answers, the quick ones
         run: cargo run --release --locked -p proof -- reference spectra trace look
       - name: The 32-bit engine on CPU vectors

@@ -49,8 +49,10 @@ impl Clip {
             "-",
         ]);
         for (codec, path) in files {
-            // Say the matrix out loud: ffmpeg would otherwise use the one for SD.
-            c.args(["-vf", "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int+lanczos"]);
+            // Say the matrix out loud: ffmpeg would otherwise use the one for SD. `setparams` writes the tags on
+            // every frame, since ffmpeg 8 no longer takes them for ProRes from the options below.
+            c.args(["-vf", "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int+lanczos,\
+                 setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709"]);
             c.args([
                 "-color_primaries",
                 "bt709",
