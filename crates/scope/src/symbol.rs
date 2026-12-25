@@ -161,6 +161,10 @@ fn look_up(m: &Module, addresses: &[u64]) -> Vec<Vec<Line>> {
     args.push(format!("0x{:x}", m.start));
     args.extend(addresses.iter().map(|a| format!("0x{a:x}")));
     let text = run("atos", &args, "").unwrap_or_default();
+    eprintln!("ATOS {} {:x} n={} got {} bytes: {:?}", m.path, m.start, addresses.len(), text.len(), &text.chars().take(1500).collect::<String>());
+    let o = Command::new("atos").args(&args[..8.min(args.len())]).output();
+    eprintln!("ATOS2 {:?} {o:?}", &args[..8.min(args.len())]);
+    if let Some(i) = text.find("heavy") { eprintln!("ATOS3 {:?}", &text[i.saturating_sub(100)..(i + 200).min(text.len())]); }
     let mut all: Vec<Vec<Line>> = text
         .split("\n\n")
         .map(|part| {
