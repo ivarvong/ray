@@ -1,0 +1,8 @@
+{
+  "source": {
+    "from": "index: ellipsometry, n = 1.445 + 4892 / nm^2, in \"Optical Properties of Polylactides\"",
+    "how": "judged by eye",
+    "note": "only the index is measured, at 589 nm; the shine and how black the black is are judged"
+  },
+  "material": { "glossy": { "color": 0.012, "index": 1.459, "roughness": 0.2 } }
+}

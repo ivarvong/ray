@@ -1,0 +1,144 @@
+{
+ "film": {
+  "width": 96,
+  "height": 54,
+  "samples": 256,
+  "adaptive": false,
+  "denoise": false
+ },
+ "camera": {
+  "focal_mm": 40,
+  "f_number": 2000,
+  "views": [
+   {
+    "eye": [
+     -0.03,
+     -0.45,
+     0.35
+    ],
+    "target": [
+     -0.03,
+     -0.02,
+     0.0
+    ]
+   }
+  ]
+ },
+ "sky": {
+  "even": {
+   "nits": 0
+  }
+ },
+ "materials": {
+  "floor": {
+   "matte": {
+    "color": 0.6
+   }
+  },
+  "black": {
+   "matte": {
+    "color": 0.0
+   }
+  },
+  "silver": {
+   "metal": {
+    "kind": "silver"
+   }
+  },
+  "flint": {
+   "glass": {
+    "kind": "flint"
+   }
+  },
+  "lamp": {
+   "light": {
+    "light": {
+     "nits": 1000000000.0
+    }
+   }
+  }
+ },
+ "objects": [
+  {
+   "name": "floor",
+   "shape": {
+    "plane": {}
+   },
+   "material": "floor"
+  },
+  {
+   "name": "thrower",
+   "shape": {
+    "quad": {
+     "corner": [
+      -0.15,
+      -0.05,
+      0.02
+     ],
+     "u": [
+      0,
+      0.1,
+      0
+     ],
+     "v": [
+      0,
+      0,
+      0.08
+     ]
+    }
+   },
+   "material": "silver"
+  },
+  {
+   "name": "lamp",
+   "shape": {
+    "sphere": {
+     "center": [
+      0.25,
+      0.0,
+      0.3
+     ],
+     "radius": 0.0002
+    }
+   },
+   "material": "lamp"
+  },
+  {
+   "name": "shield",
+   "shape": {
+    "quad": {
+     "corner": [
+      0.1,
+      -3.0,
+      0.0
+     ],
+     "u": [
+      0,
+      6.0,
+      0
+     ],
+     "v": [
+      0,
+      0,
+      0.19
+     ]
+    }
+   },
+   "material": "black"
+  },
+  {
+   "name": "ball",
+   "shape": {
+    "sphere": {
+     "center": [
+      -0.03,
+      -0.26,
+      0.2
+     ],
+     "radius": 0.05
+    }
+   },
+   "material": "flint"
+  }
+ ]
+}

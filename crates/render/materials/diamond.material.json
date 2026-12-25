@@ -1,0 +1,8 @@
+{
+  "source": {
+    "from": "Peter 1923, doi:10.1007/BF01330484, 226 to 760 nm",
+    "how": "measured",
+    "note": "the paper gives the square roots of c"
+  },
+  "material": { "glass": { "index": { "sellmeier": { "b": [0.3306, 4.3356], "c": [0.030624999999999996, 0.011236] } } } }
+}

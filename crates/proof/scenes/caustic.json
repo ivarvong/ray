@@ -1,0 +1,23 @@
+{
+  "note": "Light thrown by a glass ball on a matte floor, seen straight, in a gold mirror and through another glass ball. Checked against Mitsuba 3; made for the setting film.gather.",
+  "film": { "width": 64, "height": 36, "samples": 1024, "adaptive": false, "denoise": false },
+  "camera": {
+    "focal_mm": 60, "f_number": 11,
+    "views": [{ "eye": [0.03, -0.62, 0.26], "target": [0, 0.0, 0.03], "focus": [0, 0, 0] }]
+  },
+  "sky": { "gradient": { "horizon": { "nits": 60 }, "zenith": { "nits": 15 } } },
+  "materials": {
+    "floor": { "matte": { "color": 0.6 } },
+    "flint": { "glass": { "kind": "flint" } },
+    "gold": { "metal": { "kind": "gold" } },
+    "lamp": { "light": { "light": { "color": { "blackbody": 5600 }, "nits": 20000 } } }
+  },
+  "objects": [
+    { "name": "floor", "shape": { "plane": {} }, "material": "floor" },
+    { "name": "thrower", "shape": { "sphere": { "center": [-0.06, 0.0, 0.05], "radius": 0.035 } }, "material": "flint" },
+    { "name": "other thrower", "shape": { "sphere": { "center": [0.09, 0.0, 0.05], "radius": 0.035 } }, "material": "flint" },
+    { "name": "near ball", "shape": { "sphere": { "center": [0.045, -0.2, 0.09], "radius": 0.045 } }, "material": "flint" },
+    { "name": "mirror", "shape": { "quad": { "corner": [-0.2, 0.14, 0.0], "u": [0.4, 0, 0], "v": [0, -0.05, 0.13] } }, "material": "gold" },
+    { "name": "lamp", "shape": { "sphere": { "center": [0.14, -0.36, 0.46], "radius": 0.1 } }, "material": "lamp" }
+  ]
+}

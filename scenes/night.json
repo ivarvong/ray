@@ -1,0 +1,347 @@
+{
+  "note": "The lava core among lamps at night, through an old anamorphic lens. Lens, shape, metal, lava and sky are five small Wasm files.",
+  "film": { "height": 720, "light_paths": 0 },
+  "camera": {
+    "f_number": 2,
+    "lens": {
+      "shader": {
+        "file": "shaders/cinema.wasm",
+        "with": { "bow": 0.06, "falloff": 0.8, "squeeze": 1.9, "swirl": 1.25 }
+      }
+    },
+    "views": [{ "eye": [0.09, -0.36, 0.075], "target": [0.002, 0, 0.059], "focus": [0.012, -0.045, 0.06] }]
+  },
+  "exposure": { "stops": 1.6, "white_kelvin": 4600 },
+  "sky": { "shader": { "file": "shaders/air.wasm", "with": { "height": -9, "towards": 80 } } },
+  "materials": {
+    "amber": { "light": { "light": { "color": { "blackbody": 1800 }, "nits": 900 } } },
+    "blue": { "light": { "light": { "color": { "blackbody": 12000 }, "nits": 350 } } },
+    "cool": { "light": { "light": { "color": { "blackbody": 7000 }, "nits": 600 } } },
+    "floor": { "glossy": { "color": 0.02, "roughness": 0.05 } },
+    "key": { "light": { "light": { "color": { "blackbody": 9000 }, "nits": 60 } } },
+    "lava": {
+      "shader": {
+        "file": "shaders/lava.wasm",
+        "with": { "color": 0.3, "crack": 0.35, "gloss": 0.25, "hot": 1215, "size": 0.016 }
+      }
+    },
+    "rim": { "light": { "light": { "color": { "blackbody": 3000 }, "nits": 140 } } },
+    "titanium": {
+      "shader": {
+        "file": "shaders/tempered.wasm",
+        "with": {
+          "climb": 1150,
+          "drift": 12,
+          "grain": 0.03,
+          "k": {
+            "points": [
+              [354, 2.87],
+              [368, 2.9],
+              [381, 2.93],
+              [397, 2.95],
+              [413, 2.98],
+              [431, 3.01],
+              [451, 3.04],
+              [471, 3.1],
+              [496, 3.19],
+              [521, 3.3],
+              [549, 3.43],
+              [582, 3.58],
+              [617, 3.72],
+              [659, 3.84],
+              [704, 3.96],
+              [756, 4.01],
+              [821, 4.01],
+              [892, 3.96]
+            ]
+          },
+          "n": {
+            "points": [
+              [354, 1.82],
+              [368, 1.9],
+              [381, 1.99],
+              [397, 2.08],
+              [413, 2.14],
+              [431, 2.21],
+              [451, 2.27],
+              [471, 2.32],
+              [496, 2.36],
+              [521, 2.44],
+              [549, 2.54],
+              [582, 2.6],
+              [617, 2.67],
+              [659, 2.76],
+              [704, 2.86],
+              [756, 3],
+              [821, 3.21],
+              [892, 3.29]
+            ]
+          },
+          "roughness": 0.13,
+          "thickness": 150
+        }
+      }
+    },
+    "warm": { "light": { "light": { "color": { "blackbody": 2300 }, "nits": 1100 } } }
+  },
+  "objects": [
+    { "name": "floor", "shape": { "plane": {} }, "material": "floor" },
+    {
+      "name": "cage",
+      "shape": {
+        "shader": {
+          "file": "shaders/gyroid.wasm",
+          "with": { "blend": 0.0015, "cell": 0.024, "hollow": 0.74, "wall": 0.0013 },
+          "detail": 0.0002
+        }
+      },
+      "material": "titanium",
+      "place": [{ "turns": [{ "axis": [1, 2, 0.5], "degrees": 25 }], "move_to": [0, 0, 0.05] }]
+    },
+    {
+      "name": "core",
+      "shape": { "sphere": { "center": [0, 0, 0.05], "radius": 0.028 } },
+      "material": "lava"
+    },
+    {
+      "name": "lamp 0",
+      "shape": { "sphere": { "center": [-0.403, 2.81, 0.977], "radius": 0.0349 } },
+      "material": "cool"
+    },
+    {
+      "name": "lamp 1",
+      "shape": { "sphere": { "center": [0.383, 2.807, 0.171], "radius": 0.0348 } },
+      "material": "blue"
+    },
+    {
+      "name": "lamp 2",
+      "shape": { "sphere": { "center": [-0.268, 2.903, 0.172], "radius": 0.0359 } },
+      "material": "cool"
+    },
+    {
+      "name": "lamp 3",
+      "shape": { "sphere": { "center": [-1.328, 2.214, 0.681], "radius": 0.0283 } },
+      "material": "warm"
+    },
+    {
+      "name": "lamp 4",
+      "shape": { "sphere": { "center": [-1.003, 3.382, 0.492], "radius": 0.0412 } },
+      "material": "blue"
+    },
+    {
+      "name": "lamp 5",
+      "shape": { "sphere": { "center": [-0.31, 3.6, 1.067], "radius": 0.0436 } },
+      "material": "warm"
+    },
+    {
+      "name": "lamp 6",
+      "shape": { "sphere": { "center": [-0.664, 1.238, 0.124], "radius": 0.0176 } },
+      "material": "warm"
+    },
+    {
+      "name": "lamp 7",
+      "shape": { "sphere": { "center": [-1.475, 4.112, 0.795], "radius": 0.0492 } },
+      "material": "warm"
+    },
+    {
+      "name": "lamp 8",
+      "shape": { "sphere": { "center": [-0.21, 3.076, 0.508], "radius": 0.0378 } },
+      "material": "warm"
+    },
+    {
+      "name": "lamp 9",
+      "shape": { "sphere": { "center": [-1.16, 2.829, 1.079], "radius": 0.0351 } },
+      "material": "warm"
+    },
+    {
+      "name": "lamp 10",
+      "shape": { "sphere": { "center": [-1.417, 3.831, 0.261], "radius": 0.0461 } },
+      "material": "amber"
+    },
+    {
+      "name": "lamp 11",
+      "shape": { "sphere": { "center": [-0.145, 1.119, 0.066], "radius": 0.0163 } },
+      "material": "warm"
+    },
+    {
+      "name": "lamp 12",
+      "shape": { "sphere": { "center": [-1.33, 4.386, 1.514], "radius": 0.0522 } },
+      "material": "warm"
+    },
+    {
+      "name": "lamp 13",
+      "shape": { "sphere": { "center": [0.423, 1.854, 0.058], "radius": 0.0244 } },
+      "material": "cool"
+    },
+    {
+      "name": "lamp 14",
+      "shape": { "sphere": { "center": [-1.439, 4.921, 0.118], "radius": 0.0581 } },
+      "material": "warm"
+    },
+    {
+      "name": "lamp 15",
+      "shape": { "sphere": { "center": [-1.688, 4.114, 0.118], "radius": 0.0492 } },
+      "material": "amber"
+    },
+    {
+      "name": "lamp 16",
+      "shape": { "sphere": { "center": [-0.319, 1.061, 0.454], "radius": 0.0156 } },
+      "material": "warm"
+    },
+    {
+      "name": "lamp 17",
+      "shape": { "sphere": { "center": [-1.183, 1.986, 0.063], "radius": 0.0258 } },
+      "material": "cool"
+    },
+    {
+      "name": "lamp 18",
+      "shape": { "sphere": { "center": [-0.239, 1.711, 0.282], "radius": 0.0228 } },
+      "material": "warm"
+    },
+    {
+      "name": "lamp 19",
+      "shape": { "sphere": { "center": [0.212, 4.941, 0.626], "radius": 0.0583 } },
+      "material": "cool"
+    },
+    {
+      "name": "lamp 20",
+      "shape": { "sphere": { "center": [-0.415, 1.466, 0.122], "radius": 0.0201 } },
+      "material": "amber"
+    },
+    {
+      "name": "lamp 21",
+      "shape": { "sphere": { "center": [1.03, 4.457, 0.857], "radius": 0.053 } },
+      "material": "warm"
+    },
+    {
+      "name": "lamp 22",
+      "shape": { "sphere": { "center": [-0.564, 1.843, 0.626], "radius": 0.0242 } },
+      "material": "blue"
+    },
+    {
+      "name": "lamp 23",
+      "shape": { "sphere": { "center": [0.444, 1.401, 0.119], "radius": 0.0194 } },
+      "material": "amber"
+    },
+    {
+      "name": "lamp 24",
+      "shape": { "sphere": { "center": [-0.078, 1.038, 0.395], "radius": 0.0154 } },
+      "material": "cool"
+    },
+    {
+      "name": "lamp 25",
+      "shape": { "sphere": { "center": [-0.828, 1.294, 0.308], "radius": 0.0182 } },
+      "material": "warm"
+    },
+    {
+      "name": "lamp 26",
+      "shape": { "sphere": { "center": [-0.369, 1.062, 0.289], "radius": 0.0156 } },
+      "material": "warm"
+    },
+    {
+      "name": "lamp 27",
+      "shape": { "sphere": { "center": [-1.038, 4.837, 0.889], "radius": 0.0572 } },
+      "material": "cool"
+    },
+    {
+      "name": "lamp 28",
+      "shape": { "sphere": { "center": [-0.954, 1.731, 0.642], "radius": 0.023 } },
+      "material": "blue"
+    },
+    {
+      "name": "lamp 29",
+      "shape": { "sphere": { "center": [-1.014, 1.998, 0.563], "radius": 0.0259 } },
+      "material": "blue"
+    },
+    {
+      "name": "lamp 30",
+      "shape": { "sphere": { "center": [0.454, 1.786, 0.635], "radius": 0.0236 } },
+      "material": "blue"
+    },
+    {
+      "name": "lamp 31",
+      "shape": { "sphere": { "center": [-0.899, 1.314, 0.071], "radius": 0.0184 } },
+      "material": "blue"
+    },
+    {
+      "name": "lamp 32",
+      "shape": { "sphere": { "center": [-2.115, 4.851, 1.139], "radius": 0.0573 } },
+      "material": "amber"
+    },
+    {
+      "name": "lamp 33",
+      "shape": { "sphere": { "center": [0.498, 2.683, 0.445], "radius": 0.0335 } },
+      "material": "blue"
+    },
+    {
+      "name": "lamp 34",
+      "shape": { "sphere": { "center": [0.041, 1.702, 0.063], "radius": 0.0227 } },
+      "material": "warm"
+    },
+    {
+      "name": "lamp 35",
+      "shape": { "sphere": { "center": [-0.161, 2.917, 0.62], "radius": 0.036 } },
+      "material": "warm"
+    },
+    {
+      "name": "lamp 36",
+      "shape": { "sphere": { "center": [0.446, 2.121, 0.15], "radius": 0.0273 } },
+      "material": "warm"
+    },
+    {
+      "name": "lamp 37",
+      "shape": { "sphere": { "center": [-0.377, 1.277, 0.129], "radius": 0.018 } },
+      "material": "warm"
+    },
+    {
+      "name": "lamp 38",
+      "shape": { "sphere": { "center": [-0.569, 1.705, 0.369], "radius": 0.0227 } },
+      "material": "warm"
+    },
+    {
+      "name": "lamp 39",
+      "shape": { "sphere": { "center": [-0.799, 1.369, 0.242], "radius": 0.019 } },
+      "material": "amber"
+    },
+    {
+      "name": "lamp 40",
+      "shape": { "sphere": { "center": [-0.085, 3.628, 0.703], "radius": 0.0439 } },
+      "material": "warm"
+    },
+    {
+      "name": "lamp 41",
+      "shape": { "sphere": { "center": [0.652, 3.36, 0.516], "radius": 0.0409 } },
+      "material": "amber"
+    },
+    {
+      "name": "lamp 42",
+      "shape": { "sphere": { "center": [0.858, 3.804, 0.058], "radius": 0.0458 } },
+      "material": "warm"
+    },
+    {
+      "name": "lamp 43",
+      "shape": { "sphere": { "center": [0.051, 2.929, 0.296], "radius": 0.0362 } },
+      "material": "warm"
+    },
+    {
+      "name": "lamp 44",
+      "shape": { "sphere": { "center": [-0.196, 1.301, 0.404], "radius": 0.0183 } },
+      "material": "warm"
+    },
+    {
+      "name": "lamp 45",
+      "shape": { "sphere": { "center": [0.746, 4.173, 0.443], "radius": 0.0499 } },
+      "material": "cool"
+    },
+    {
+      "name": "key",
+      "shape": { "quad": { "corner": [-0.4, -0.9, 0.1], "u": [-0.35, 0.35, 0], "v": [0.1, 0.1, 0.6] } },
+      "material": "key"
+    },
+    {
+      "name": "rim",
+      "shape": { "quad": { "corner": [0.5, 0.15, 0.05], "u": [0, -0.45, 0], "v": [-0.05, 0, 0.5] } },
+      "material": "rim"
+    }
+  ]
+}

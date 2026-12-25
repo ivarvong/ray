@@ -1,0 +1,8 @@
+{
+  "source": {
+    "from": "shine: Formlabs measured a gloss of 2.1 at 60 degrees on a blasted Multi Jet Fusion part; index: common values",
+    "how": "judged by eye",
+    "note": "the shine is set so that a gloss meter reads 1.8; index and blackness are judged, as if dyed black"
+  },
+  "material": { "glossy": { "color": 0.015, "index": 1.52, "roughness": 0.24 } }
+}

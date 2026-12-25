@@ -1,0 +1,24 @@
+{
+  "note": "Everything moves: a camera with a real lens, lamps, turning boxes, a ball of glass. Used by gpu's own checks.",
+  "clock": { "fps": 4, "frames": 4, "shutter_degrees": 360 },
+  "film": { "width": 64, "height": 36, "samples": 16, "bounces": 12, "light_paths": 64 },
+  "camera": { "focal_mm": 35, "f_number": 2.8, "lens": "double gauss", "blades": 6, "views": [
+    { "eye": [0, -4, 1.4], "target": [0, 0, 0.5] }, { "time": 1, "eye": [1.2, -3.8, 1.6], "target": [0, 0, 0.5] } ] },
+  "sky": { "even": { "nits": 30 } },
+  "materials": {
+    "floor": { "matte": { "color": 0.6 } }, "red": { "matte": { "color": { "rgb": [0.7, 0.2, 0.1] } } },
+    "gold": { "metal": { "kind": "gold", "roughness": 0.15 } }, "copper": { "metal": { "kind": "copper", "roughness": 0.4 } }, "silver": { "metal": { "kind": "silver" } },
+    "glass": { "glass": { "kind": "flint" } },
+    "warm": { "light": { "light": { "nits": 9000, "color": { "blackbody": 3500 } } } }, "cold": { "light": { "light": { "nits": 6000, "color": { "blackbody": 7500 } } } }
+  },
+  "objects": [
+    { "name": "floor", "material": "floor", "shape": { "plane": { "point": [0, 0, 0], "normal": [0, 0, 1] } } },
+    { "name": "box", "material": "gold", "shape": { "box": { "size": [0.8, 0.5, 0.6], "bevel": 0.05 } }, "place": [ { "turns": [ { "axis": [0, 0, 1], "degrees": 0 } ], "move_to": [-0.9, 0, 0.5] }, { "time": 1, "turns": [ { "axis": [0, 0, 1], "degrees": 280 } ], "move_to": [-0.6, 0.2, 0.7] } ] },
+    { "name": "ball", "material": "glass", "shape": { "sphere": { "center": [0.2, 0, 0], "radius": 0.35 } }, "place": [ { "move_to": [0.4, 0, 0.35] }, { "time": 1, "move_to": [0.7, -0.4, 0.8] } ] },
+    { "name": "bead", "material": "silver", "shape": { "sphere": { "center": [0, -1.2, 0.2], "radius": 0.2 } } },
+    { "name": "slab", "material": "red", "shape": { "box": { "size": [0.3, 0.3, 1.2], "bevel": 0.02 } }, "place": [ { "turns": [ { "axis": [0, 1, 0], "degrees": 0 } ], "move_to": [1.4, 0.8, 0.7] }, { "time": 1, "turns": [ { "axis": [0, 1, 0], "degrees": 120 } ], "move_to": [1.2, 0.8, 0.7] } ] },
+    { "name": "cube", "material": "copper", "shape": { "box": { "size": [0.4, 0.4, 0.4], "bevel": 0.03 } } , "place": [ { "move_to": [-0.2, -1.6, 0.2] } ] },
+    { "name": "lamp", "material": "warm", "shape": { "disk": { "center": [0, 0, 0], "normal": [0, 0.3, -1], "radius": 0.3 } }, "place": [ { "move_to": [-1.5, -1, 2.5] }, { "time": 1, "move_to": [1.5, -1, 2.5] } ] },
+    { "name": "bulb", "material": "cold", "shape": { "sphere": { "center": [0, 0, 0], "radius": 0.12 } }, "place": [ { "move_to": [1.8, 0.2, 1.4] }, { "time": 1, "move_to": [1.8, -0.8, 2.0] } ] }
+  ]
+}

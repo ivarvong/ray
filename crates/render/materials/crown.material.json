@@ -1,0 +1,9 @@
+{
+  "source": {
+    "from": "Schott catalogue 2017-01-20, via refractiveindex.info",
+    "licence": "CC0",
+    "how": "measured",
+    "note": "N-BK7, a clear window"
+  },
+  "material": { "glass": { "index": { "sellmeier": { "b": [1.03961212, 0.231792344, 1.01046945], "c": [0.00600069867, 0.0200179144, 103.560653] } } } }
+}

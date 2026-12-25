@@ -1,0 +1,37 @@
+{
+  "note": "Cracked stone and the same with fewer layers: what a heavy shader costs.",
+  "film": { "width": 480, "height": 270, "samples": 64, "light_paths": 4 },
+  "camera": { "focal_mm": 70, "views": [{ "eye": [0.03, -0.62, 0.2], "target": [0, 0, 0.05] }] },
+  "sky": { "gradient": { "horizon": { "nits": 400 }, "zenith": { "nits": 120 } } },
+  "materials": {
+    "floor": { "matte": { "color": 0.4 } },
+    "softbox": { "light": { "light": { "color": { "blackbody": 5600 }, "nits": 9000 } } },
+    "titan0": { "shader": { "file": "shaders/stone.wasm", "with": { "octaves": 8, "size": 0.02 } } },
+    "titan1": { "shader": { "file": "shaders/stone.wasm", "with": { "octaves": 4, "size": 0.02 } } },
+    "titan2": { "shader": { "file": "shaders/stone.wasm", "with": { "octaves": 12, "size": 0.02 } } }
+  },
+  "objects": [
+    { "name": "floor", "shape": { "plane": {} }, "material": "floor" },
+    {
+      "name": "a",
+      "shape": { "sphere": { "center": [-0.11, 0, 0.05], "radius": 0.05 } },
+      "material": "titan0"
+    },
+    {
+      "name": "b",
+      "shape": { "sphere": { "radius": 0.05 } },
+      "material": "titan1",
+      "place": [{ "move_to": [0, 0.02, 0.05] }]
+    },
+    {
+      "name": "c",
+      "shape": { "sphere": { "center": [0.11, 0, 0.05], "radius": 0.05 } },
+      "material": "titan2"
+    },
+    {
+      "name": "softbox",
+      "shape": { "quad": { "corner": [-0.3, 0.02, 0.36], "u": [0, 0.16, 0], "v": [0.16, 0, 0.05] } },
+      "material": "softbox"
+    }
+  ]
+}

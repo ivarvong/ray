@@ -1,0 +1,11 @@
+[package]
+name = "shader"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.86"
+license = "MIT"
+publish = false
+
+[dependencies]
+kernel = { path = "../kernel" }
+spectra = { path = "../spectra" }

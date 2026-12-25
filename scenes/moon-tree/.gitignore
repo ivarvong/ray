@@ -1,0 +1,5 @@
+# The generator writes the rest, 3 GB of it.
+*
+!.gitignore
+!README.md
+!grade.py

@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+# A plain `cargo build` makes the `render` and `shader` commands. Everything else: --workspace.
+default-members = ["crates/render"]
+
+[profile.release]
+debug = 1
+lto = "thin"
+
+# Tests render pictures, so they are optimised too, without the long link of a release.
+[profile.dev]
+opt-level = 3
+debug = 0

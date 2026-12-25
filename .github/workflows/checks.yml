@@ -1,0 +1,58 @@
+name: checks
+# By itself on a public copy only, first when it turns public. In a private one a run costs its owner minutes, a Mac's ten times
+# as many, so there it runs when someone presses "Run workflow".
+on:
+  push:
+    branches: [main]
+  pull_request:
+  public:
+  workflow_dispatch:
+    inputs:
+      os:
+        description: Where
+        type: choice
+        options: [all, macos-latest, ubuntu-latest, ubuntu-24.04-arm]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-and-test:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.os && inputs.os != 'all' && format('["{0}"]', inputs.os) || '["ubuntu-latest", "ubuntu-24.04-arm", "macos-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    # Nobody has run the tests on ARM yet, a Mac included. Take this line out once those jobs are green.
+    continue-on-error: ${{ matrix.os != 'ubuntu-latest' }}
+    timeout-minutes: ${{ github.event.repository.private && 30 || 120 }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tools that some tests compare against
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update && sudo apt-get install -y ffmpeg clang lld; else brew install ffmpeg; fi
+          rustc -vV; node --version; ffmpeg -version | head -1; clang++ --version | head -1
+      - run: cargo build --release --locked
+      - name: First render
+        run: |
+          target/release/render image scenes/first.json --size 480x270 --out out
+          shasum -a 256 out/*
+      - name: Unit tests
+        run: cargo test --locked --workspace --exclude gpu --exclude proof
+      - name: Known answers, the quick ones
+        run: cargo run --release --locked -p proof -- reference spectra trace look
+      - name: The 32-bit engine on CPU vectors
+        if: matrix.os == 'ubuntu-latest'
+        run: cargo test --locked -p gpu
+      - name: The oldest Rust that the front page names
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          rustup toolchain install 1.86.0 --profile minimal
+          cargo +1.86.0 check --locked --workspace
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: first-${{ matrix.os }}
+          path: out/

@@ -1,0 +1,128 @@
+{
+ "note": "A lamp that lights the floor by way of a mirror overhead only. Without lamp paths, only luck finds it: every pixel rests on a few rare bright samples.",
+ "film": {
+  "width": 64,
+  "height": 36,
+  "samples": 64,
+  "adaptive": true,
+  "denoise": false,
+  "light_paths": 0,
+  "gather": false
+ },
+ "camera": {
+  "focal_mm": 90,
+  "f_number": 16,
+  "views": [
+   {
+    "eye": [
+     0.0,
+     -0.8,
+     0.5
+    ],
+    "target": [
+     0,
+     0,
+     0
+    ]
+   }
+  ]
+ },
+ "sky": {
+  "even": {
+   "nits": 0
+  }
+ },
+ "materials": {
+  "floor": {
+   "matte": {
+    "color": 0.6
+   }
+  },
+  "black": {
+   "matte": {
+    "color": 0.0
+   }
+  },
+  "silver": {
+   "metal": {
+    "kind": "silver"
+   }
+  },
+  "lamp": {
+   "light": {
+    "light": {
+     "nits": 10000
+    }
+   }
+  }
+ },
+ "objects": [
+  {
+   "name": "floor",
+   "shape": {
+    "plane": {}
+   },
+   "material": "floor"
+  },
+  {
+   "name": "lamp",
+   "shape": {
+    "sphere": {
+     "center": [
+      0,
+      0,
+      0.7
+     ],
+     "radius": 0.08
+    }
+   },
+   "material": "lamp"
+  },
+  {
+   "name": "shade",
+   "shape": {
+    "quad": {
+     "corner": [
+      -0.1,
+      -0.1,
+      0.6
+     ],
+     "u": [
+      0.2,
+      0,
+      0
+     ],
+     "v": [
+      0,
+      0.2,
+      0
+     ]
+    }
+   },
+   "material": "black"
+  },
+  {
+   "name": "mirror",
+   "shape": {
+    "quad": {
+     "corner": [
+      -1,
+      -1,
+      0.9
+     ],
+     "u": [
+      2,
+      0,
+      0
+     ],
+     "v": [
+      0,
+      2,
+      0
+     ]
+    }
+   },
+   "material": "silver"
+  }
+ ]
+}

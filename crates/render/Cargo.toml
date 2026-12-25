@@ -1,0 +1,15 @@
+[package]
+name = "render"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.86"
+license = "MIT"
+publish = false
+
+[dependencies]
+spectra = { path = "../spectra" }
+trace = { path = "../trace" }
+look = { path = "../look" }
+scope = { path = "../scope" }
+stream = { path = "../stream" }
+shader = { path = "../shader" }

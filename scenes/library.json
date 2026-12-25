@@ -1,0 +1,114 @@
+{
+  "note": "Every material in the library, by name alone, and brass, which is a file beside this scene. Back: silver, aluminium, chromium, nickel, titanium, iron. Middle: gold, brass, copper, PLA, PETG, PA12. Front: silica, crown, crystal, flint, diamond.",
+  "film": { "width": 1600, "height": 900, "samples": 512, "gather": false },
+  "camera": {
+    "focal_mm": 66,
+    "f_number": 11,
+    "views": [{ "eye": [0, -0.98, 0.66], "target": [0, -0.012, 0.012], "focus": [0, -0.03, 0.04] }]
+  },
+  "exposure": { "stops": 1.35 },
+  "sky": { "gradient": { "horizon": { "nits": 620 }, "zenith": { "nits": 260 } } },
+  "materials": {
+    "strip": { "light": { "light": { "color": { "blackbody": 4300 }, "nits": 6000 } } },
+    "table": { "matte": { "color": { "rgb": [0.42, 0.4, 0.37] } } },
+    "window": { "light": { "light": { "color": { "blackbody": 5800 }, "nits": 7000 } } }
+  },
+  "objects": [
+    { "name": "table", "shape": { "plane": {} }, "material": "table" },
+    {
+      "name": "silver",
+      "shape": { "sphere": { "center": [-0.2296, 0.125, 0.03], "radius": 0.03 } },
+      "material": "silver"
+    },
+    {
+      "name": "aluminium",
+      "shape": { "sphere": { "center": [-0.1378, 0.125, 0.03], "radius": 0.03 } },
+      "material": "aluminium"
+    },
+    {
+      "name": "chromium",
+      "shape": { "sphere": { "center": [-0.0459, 0.125, 0.03], "radius": 0.03 } },
+      "material": "chromium"
+    },
+    {
+      "name": "nickel",
+      "shape": { "sphere": { "center": [0.0459, 0.125, 0.03], "radius": 0.03 } },
+      "material": "nickel"
+    },
+    {
+      "name": "titanium",
+      "shape": { "sphere": { "center": [0.1378, 0.125, 0.03], "radius": 0.03 } },
+      "material": "titanium"
+    },
+    {
+      "name": "iron",
+      "shape": { "sphere": { "center": [0.2296, 0.125, 0.03], "radius": 0.03 } },
+      "material": "iron"
+    },
+    {
+      "name": "gold",
+      "shape": { "sphere": { "center": [-0.2296, 0, 0.03], "radius": 0.03 } },
+      "material": "gold"
+    },
+    {
+      "name": "brass",
+      "shape": { "sphere": { "center": [-0.1378, 0, 0.03], "radius": 0.03 } },
+      "material": "brass"
+    },
+    {
+      "name": "copper",
+      "shape": { "sphere": { "center": [-0.0459, 0, 0.03], "radius": 0.03 } },
+      "material": "copper"
+    },
+    {
+      "name": "pla",
+      "shape": { "sphere": { "center": [0.0459, 0, 0.03], "radius": 0.03 } },
+      "material": "pla"
+    },
+    {
+      "name": "petg",
+      "shape": { "sphere": { "center": [0.1378, 0, 0.03], "radius": 0.03 } },
+      "material": "petg"
+    },
+    {
+      "name": "pa12",
+      "shape": { "sphere": { "center": [0.2296, 0, 0.03], "radius": 0.03 } },
+      "material": "pa12"
+    },
+    {
+      "name": "silica",
+      "shape": { "sphere": { "center": [-0.1837, -0.125, 0.03], "radius": 0.03 } },
+      "material": "silica"
+    },
+    {
+      "name": "crown",
+      "shape": { "sphere": { "center": [-0.0918, -0.125, 0.03], "radius": 0.03 } },
+      "material": "crown"
+    },
+    {
+      "name": "crystal",
+      "shape": { "sphere": { "center": [0, -0.125, 0.03], "radius": 0.03 } },
+      "material": "crystal"
+    },
+    {
+      "name": "flint",
+      "shape": { "sphere": { "center": [0.0918, -0.125, 0.03], "radius": 0.03 } },
+      "material": "flint"
+    },
+    {
+      "name": "diamond",
+      "shape": { "sphere": { "center": [0.1837, -0.125, 0.03], "radius": 0.03 } },
+      "material": "diamond"
+    },
+    {
+      "name": "window",
+      "shape": { "quad": { "corner": [-0.75, -0.35, 0.12], "u": [0.1, 0.7, 0], "v": [0.15, 0, 0.55] } },
+      "material": "window"
+    },
+    {
+      "name": "strip",
+      "shape": { "quad": { "corner": [0.55, 0.45, 0.05], "u": [0.1, -0.25, 0], "v": [0, 0, 0.5] } },
+      "material": "strip"
+    }
+  ]
+}

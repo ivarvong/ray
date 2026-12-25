@@ -1,0 +1,36 @@
+{
+  "film": { "width": 480, "height": 270, "samples": 64, "bounces": 8, "light_paths": 0 },
+  "camera": { "focal_mm": 40, "views": [{ "eye": [-0.6, 0.05, 0.1], "target": [0, 0, 0.055] }] },
+  "exposure": { "stops": 1 },
+  "sky": { "shader": { "file": "shaders/air.wasm", "with": { "height": 3, "towards": 40 } } },
+  "materials": {
+    "chrome": { "metal": { "kind": "silver", "roughness": 0.1 } },
+    "floor": { "matte": { "color": 0.25 } },
+    "lava": { "shader": { "file": "shaders/lava.wasm", "with": { "size": 0.03 } } },
+    "white": { "matte": { "color": 0.8 } }
+  },
+  "objects": [
+    { "name": "floor", "shape": { "plane": {} }, "material": "floor" },
+    {
+      "name": "rock",
+      "shape": { "sphere": { "center": [0, 0, 0.05], "radius": 0.05 } },
+      "material": "lava"
+    },
+    {
+      "name": "stone",
+      "shape": { "box": { "size": [0.05, 0.05, 0.05], "bevel": 0.004 } },
+      "material": "lava",
+      "place": [{ "move_to": [-0.02, -0.12, 0.025] }]
+    },
+    {
+      "name": "ball",
+      "shape": { "sphere": { "center": [0, 0.11, 0.04], "radius": 0.04 } },
+      "material": "white"
+    },
+    {
+      "name": "mirror",
+      "shape": { "sphere": { "center": [-0.12, 0.06, 0.02], "radius": 0.02 } },
+      "material": "chrome"
+    }
+  ]
+}

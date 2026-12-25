@@ -1,0 +1,40 @@
+{
+  "note": "Glass, gold and matte balls under a softbox.",
+  "film": { "samples": 64 },
+  "camera": {
+    "focal_mm": 70,
+    "f_number": 4,
+    "views": [{ "eye": [0.03, -0.62, 0.2], "target": [0, 0, 0.055], "focus": [-0.05, -0.05, 0.07] }]
+  },
+  "sky": { "gradient": { "horizon": { "nits": 120 }, "zenith": { "nits": 30 } } },
+  "materials": {
+    "blue": { "matte": { "color": { "rgb": [0.02, 0.1, 0.5] } } },
+    "clear glass": { "glass": { "kind": "flint" } },
+    "floor": { "matte": { "color": 0.6 } },
+    "gold": { "metal": { "kind": "gold", "roughness": 0.05 } },
+    "softbox": { "light": { "light": { "color": { "blackbody": 5600 }, "nits": 9000 } } }
+  },
+  "objects": [
+    { "name": "floor", "shape": { "plane": {} }, "material": "floor" },
+    {
+      "name": "glass ball",
+      "shape": { "sphere": { "center": [-0.06, 0, 0.06], "radius": 0.06 } },
+      "material": "clear glass"
+    },
+    {
+      "name": "gold ball",
+      "shape": { "sphere": { "center": [0.075, 0.02, 0.06], "radius": 0.06 } },
+      "material": "gold"
+    },
+    {
+      "name": "blue ball",
+      "shape": { "sphere": { "center": [0.02, -0.1, 0.022], "radius": 0.022 } },
+      "material": "blue"
+    },
+    {
+      "name": "softbox",
+      "shape": { "quad": { "corner": [-0.3, 0.02, 0.36], "u": [0, 0.16, 0], "v": [0.16, 0, 0.05] } },
+      "material": "softbox"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+//! Tests with exact answers for anything that meets the `spectra` contract.
+pub mod adapters;
+pub mod cleaned;
+pub mod contract;
+pub mod custom;
+pub mod edge;
+pub mod env;
+pub mod finish;
+pub mod geom;
+pub mod glass;
+pub mod glints;
+pub mod image;
+pub mod lamps;
+pub mod lean;
+pub mod lens;
+pub mod luck;
+pub mod material;
+pub mod par;
+pub mod pipeline;
+pub mod refs;
+pub mod report;
+pub mod routes;
+pub mod stats;

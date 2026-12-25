@@ -1,0 +1,27 @@
+{
+  "note": "Every kind of shiny next to every other: a clear coat, satin metal, polished metal, clear and frosted glass. Rendered with and without paths from the lamp, which must agree.",
+  "film": { "width": 64, "height": 36, "samples": 1024, "adaptive": false, "denoise": false },
+  "camera": {
+    "focal_mm": 60, "f_number": 5.6,
+    "views": [{ "eye": [0.03, -0.62, 0.24], "target": [0, 0.02, 0.045], "focus": [0, -0.05, 0.05] }]
+  },
+  "sky": { "gradient": { "horizon": { "nits": 120 }, "zenith": { "nits": 30 } } },
+  "materials": {
+    "coated floor": { "glossy": { "color": 0.3 } },
+    "satin plate": { "metal": { "kind": "silver", "roughness": 0.12 } },
+    "mirror": { "metal": { "kind": "silver" } },
+    "flint": { "glass": { "kind": "flint" } },
+    "frosted": { "glass": { "kind": "crystal", "roughness": 0.08 } },
+    "satin copper": { "metal": { "kind": "copper", "roughness": 0.18 } },
+    "softbox": { "light": { "light": { "color": { "blackbody": 5600 }, "nits": 9000 } } }
+  },
+  "objects": [
+    { "name": "floor", "shape": { "plane": {} }, "material": "coated floor" },
+    { "name": "plate", "shape": { "quad": { "corner": [0.0, -0.16, 0.003], "u": [0.16, 0, 0], "v": [0, 0.13, 0] } }, "material": "satin plate" },
+    { "name": "mirror ball", "shape": { "sphere": { "center": [0.075, 0.03, 0.05], "radius": 0.05 } }, "material": "mirror" },
+    { "name": "flint ball", "shape": { "sphere": { "center": [-0.06, 0.02, 0.05], "radius": 0.05 } }, "material": "flint" },
+    { "name": "frosted ball", "shape": { "sphere": { "center": [-0.02, -0.12, 0.022], "radius": 0.022 } }, "material": "frosted" },
+    { "name": "copper ball", "shape": { "sphere": { "center": [0.05, -0.1, 0.025], "radius": 0.022 } }, "material": "satin copper" },
+    { "name": "softbox", "shape": { "quad": { "corner": [-0.3, 0.02, 0.36], "u": [0, 0.16, 0], "v": [0.16, 0, 0.05] } }, "material": "softbox" }
+  ]
+}

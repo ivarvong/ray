@@ -1,0 +1,20 @@
+[package]
+name = "proof"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.86"
+license = "MIT"
+publish = false
+
+[features]
+default = ["trace", "look", "render"]
+trace = ["dep:trace"]
+look = ["dep:look"]
+render = ["dep:render", "dep:stream", "trace"]
+
+[dependencies]
+spectra = { path = "../spectra" }
+trace = { path = "../trace", optional = true }
+look = { path = "../look", optional = true }
+render = { path = "../render", optional = true }
+stream = { path = "../stream", optional = true }
