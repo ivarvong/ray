@@ -4,7 +4,7 @@
 
 *Rendered by Ray from code alone: 240 samples a pixel, about 13 core hours, then graded. Light and Earth are not to scale. [More](docs/tree.md)*
 
-A spectral path tracer written from scratch in Rust.
+Ray is a raytracer written from scratch in Rust. It simulates light to turn code into photorealistic pictures.
 
 ```sh
 git clone https://github.com/ivarvong/ray && cd ray
@@ -18,7 +18,7 @@ That needs Rust 1.86 or newer and nothing else. On 4 cores the build takes about
 
 **What it does**
 
-- Follows light by wavelength, so glass splits it into colors by itself.
+- Follows light from bounce to bounce, as a spectral path tracer: by wavelength, so glass splits it into colors by itself.
 - Takes scenes as JSON and says what is wrong with them, by line.
 - Takes your own materials, lamps, skies, shapes and lenses, [written as Wasm](crates/shader/GUIDE.md).
 - Makes the same picture to the last bit every time, on any number of threads.
