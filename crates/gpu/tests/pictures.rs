@@ -150,8 +150,7 @@ fn pictures_look_as_in_the_64_bit_renderer() {
     let s = agree::stage(ALL, &base, Some((128, 72))).unwrap();
     let theirs = agree::reference(&s, 256, 8);
     for light in [0.0, 0.5] {
-        let ours =
-            agree::kernel(&StandIn::open(Way::Simd(8)).unwrap(), &s, &base, 512, 8, light).unwrap();
+        let ours = agree::kernel(&StandIn::widest(8), &s, &base, 512, 8, light).unwrap();
         for c in agree::verdicts("pictures", &ours, &theirs, 128) {
             println!("{light} {}: {}", c.name, c.note);
             if let proof::report::Verdict::P(p) = c.verdict {

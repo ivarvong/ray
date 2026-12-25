@@ -44,6 +44,14 @@ struct Kernel {
 }
 
 impl StandIn {
+    /// The widest vectors that this CPU has, up to so many numbers. Any CPU has 4.
+    pub fn widest(most: u32) -> StandIn {
+        [16, 8, 4]
+            .into_iter()
+            .filter(|&n| n <= most)
+            .find_map(|n| StandIn::open(Way::Simd(n)).ok())
+            .expect("clang++")
+    }
     pub fn open(way: Way) -> Result<StandIn, String> {
         let can = match way {
             #[cfg(target_arch = "x86_64")]

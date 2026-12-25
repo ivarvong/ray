@@ -71,7 +71,7 @@ fn pixels(flat: &Flat, gather: bool, samples: u32, light: f32, runs: u32) -> Vec
     let mut flat = flat.clone();
     assert!(flat.gathers);
     flat.gathers = gather;
-    let d = StandIn::open(Way::Simd(8)).unwrap();
+    let d = StandIn::widest(8);
     let mut r = Renderer::new(&d, &flat).unwrap();
     assert!(r.follow_light(&d, &flat, light / samples as f32).unwrap());
     let seen: Vec<Vec<f64>> = (0..runs)
@@ -143,7 +143,7 @@ fn clear_ball(lamp: f64, gather: bool, samples: u32) -> f64 {
     );
     let mut flat = flat;
     flat.gathers = gather;
-    let d = StandIn::open(Way::Simd(8)).unwrap();
+    let d = StandIn::widest(8);
     let mut r = Renderer::new(&d, &flat).unwrap();
     r.follow_light(&d, &flat, 16f32.max(samples as f32 / 6.0) / samples as f32).unwrap();
     const RUNS: usize = 16;

@@ -266,7 +266,7 @@ fn a_picture_does_not_depend_on_the_pace() {
 fn sampling_by_noise_does_not_darken() {
     let s = agree::stage(FIRST, Path::new("."), Some((240, 135))).unwrap();
     let flat = flatten(&s, 0, Path::new(".")).unwrap();
-    let d = StandIn::open(Way::Simd(8)).unwrap();
+    let d = StandIn::widest(8);
     let mut r = Renderer::new(&d, &flat).unwrap();
     r.follow_light(&d, &flat, 0.0625).unwrap();
     let light = |s: gpu::picture::Shot| s.frame.xyz.iter().map(|c| c[1] as f64).sum::<f64>();

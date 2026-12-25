@@ -156,7 +156,7 @@ fn a_lens_that_parts_colours_gives_the_same_bits_everywhere() {
 /// for it. And our own ideal lens, written as a shader, is as bright as itself.
 #[test]
 fn light_comes_back_through_a_lens() {
-    let d = StandIn::open(Way::Simd(16)).or_else(|_| StandIn::open(Way::Simd(8))).unwrap();
+    let d = StandIn::widest(16);
     let light = |flat: &Flat, rate: f32, samples: u32| {
         const RUNS: u32 = 8;
         let flat = flat.clone();
@@ -230,7 +230,7 @@ fn light_that_lands_on_a_shader_is_kept_as_bright() {
             { "name": "mirror", "shape": { "disk": { "center": [0, 2, 1], "normal": [0, -1, 0], "radius": 2 } }, "material": "mirror" }, { "name": "lamp", "shape": { "disk": { "center": [-2, 0, 2.2], "normal": [1.3, 0, -1], "radius": 0.5 } }, "material": "lamp" }] }"#;
     let flat = flat(text, (96, 64));
     assert!(flat.gathers);
-    let d = StandIn::open(Way::Simd(8)).unwrap();
+    let d = StandIn::widest(8);
     const RUNS: u32 = 16;
     let [(a, va), (b, vb)] = [false, true].map(|gathers| {
         let flat = Flat { gathers, ..flat.clone() };
@@ -261,7 +261,7 @@ fn a_sky_seen_dimmer_casts_the_same_light() {
         let s = s.replacen("\"objects\": [", "\"objects\": [ { \"name\": \"drop\", \"shape\": { \"sphere\": { \"center\": [-0.2, 0.0, 0.05], \"radius\": 0.04 } }, \"material\": \"glass\" },", 1);
         agree::stage(&s, base, Some(SIZE)).unwrap()
     };
-    let d = StandIn::open(Way::Simd(16)).or_else(|_| StandIn::open(Way::Simd(8))).unwrap();
+    let d = StandIn::widest(16);
     let fast = |s: &render::stage::Stage| {
         let f = flatten(s, 0, base).unwrap();
         let mut r = Renderer::new(&d, &f).unwrap();
@@ -351,7 +351,7 @@ fn roughness_from_a_pattern_and_time_give_the_same_bits_everywhere() {
 /// at a roughness that was worked out and at others.
 #[test]
 fn an_even_roughness_from_a_pattern_is_that_roughness() {
-    let d = StandIn::open(Way::Simd(16)).or_else(|_| StandIn::open(Way::Simd(8))).unwrap();
+    let d = StandIn::widest(16);
     let scene = |rough: &str| {
         format!(
             r#"{{ "camera": {{ "focal_mm": 40, "views": [{{ "eye": [0, -0.6, 0.35], "target": [0, 0.02, 0.02] }}] }}, "sky": {{ "gradient": {{ "horizon": {{ "nits": 200 }}, "zenith": {{ "nits": 20 }} }} }},

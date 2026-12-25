@@ -18,7 +18,7 @@ fn stage(text: &str) -> Stage {
     agree::stage(text, Path::new("."), None).unwrap()
 }
 fn runs(s: &Stage, search: Search, light: f32, samples: u32, seeds: u32) -> agree::Runs {
-    let d = StandIn::open(Way::Simd(8)).unwrap();
+    let d = StandIn::widest(8);
     let mut flat = flatten_for(s, 0, Path::new("."), search).unwrap();
     assert_eq!(flat.needs.glints, search == Search::All);
     flat.gathers = false;

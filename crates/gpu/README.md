@@ -2,7 +2,7 @@
 
 The path tracer written as kernels in our own small language (`crates/kernel`), in 32 bits, and the machines that run them: CPU vectors, Wasm, Vulkan and Metal. `trace` is the reference; this is the fast one.
 
-**It has never run on a real GPU or been through Apple's compiler.** CPU vectors and Wasm run; Vulkan has run only on Mesa's software driver; the Metal text has been compiled as C++ by clang. If you have a GPU, `gpu all --on vulkan` or, on a Mac, `sh crates/gpu/mac.sh` runs everything and writes a report. We would like to see it, above all if it fails.
+**It has hardly run on real GPUs.** CPU vectors and Wasm run; Vulkan has run only on Mesa's software driver. Metal has run on the virtual GPU of GitHub's Macs, where the test pictures match to the bit, and one check fails: products at the very edge of the smallest number become zero before they are rounded. If you have a GPU, `gpu all --on vulkan` or, on a Mac, `sh crates/gpu/mac.sh` runs everything and writes a report. We would like to see it, above all if it fails.
 
 It needs `clang++` on the path, since CPU kernels are generated as C++ and compiled when they are first used. Wasm also needs `wasm-ld` and `node`.
 
