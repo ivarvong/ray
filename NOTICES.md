@@ -29,7 +29,7 @@ The shine of the plastics in `crates/render/materials` is judged by eye; each fi
 
 | What | From | Credit |
 |---|---|---|
-| Heights that the mountains start from | LROC NAC digital terrain model NAC_DTM_APOLLO17, 5 m a pixel, through NASA's [Moon Trek](https://trek.nasa.gov/moon/) | NASA/GSFC/Arizona State University |
+| Heights that the mountains start from | LROC NAC digital terrain model NAC_DTM_APOLLO17, 5 m a pixel, through NASA's [Moon Trek](https://trek.nasa.gov/moon/); in the public domain | NASA/GSFC/Arizona State University, where the LROC team was then; it is now at Intuitive Machines |
 | Clouds and seas of the Earth | VIIRS on Suomi NPP, corrected reflectance in true color, September 7, 2017 | We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS) |
 | What is land and what is sea | Blue Marble Next Generation, September 2004 | NASA Earth Observatory (Reto Stöckli) |
 
