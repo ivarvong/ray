@@ -418,7 +418,6 @@ mod os {
 }
 
 /// Written against Apple's headers and checked by the compiler for Apple chips.
-/// It has not been run on a Mac yet.
 #[cfg(target_os = "macos")]
 mod os {
     use super::*;

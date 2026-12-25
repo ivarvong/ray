@@ -66,6 +66,7 @@ fn as_close_as_the_system() {
     }
     for r in [1e-300, 2.0, 1e9] {
         close("log", f64::ln, 0.0, r);
+        close("log2", f64::log2, 0.0, r);
         close("log1p", f64::ln_1p, -0.99, r.max(1.0));
     }
 }
@@ -108,10 +109,16 @@ fn cube_roots_cube_back() {
 /// Some compilers ask for both at once, others one by one.
 #[test]
 fn a_pair_equals_its_halves() {
+    #[repr(C)]
+    struct Pair {
+        sin: f64,
+        cos: f64,
+    }
     extern "C" {
         fn sincos(x: f64, s: *mut f64, c: *mut f64);
         fn sin(x: f64) -> f64;
         fn cos(x: f64) -> f64;
+        fn __sincos_stret(x: f64) -> Pair;
     }
     for x in spread(-1.0, 1.0).chain(spread(-1e4, 1e4)).chain([0.0, -0.0, 1e-30, 1e-9, 1e300]) {
         let (mut s, mut c) = (0.0, 0.0);
@@ -123,6 +130,25 @@ fn a_pair_equals_its_halves() {
             unsafe { (sin(x).to_bits(), cos(x).to_bits()) },
             "{x}"
         );
+        let p = unsafe { __sincos_stret(x) };
+        assert_eq!((s.to_bits(), c.to_bits()), (p.sin.to_bits(), p.cos.to_bits()), "{x}");
+    }
+}
+#[test]
+fn powers_of_two_and_ten() {
+    extern "C" {
+        fn __exp10(x: f64) -> f64;
+    }
+    for n in -1022..1024 {
+        assert_eq!(std::hint::black_box(2f64.powi(n)).log2(), n as f64)
+    }
+    assert_eq!(
+        [0.0, f64::INFINITY].map(|x| std::hint::black_box(x).log2()),
+        [f64::NEG_INFINITY, f64::INFINITY]
+    );
+    assert!((-1f64).log2().is_nan() && (5e-324f64.log2() + 1074.0).abs() < 1e-9);
+    for x in spread(-300.0, 300.0) {
+        assert_eq!(unsafe { __exp10(x) }, std::hint::black_box(10f64).powf(x), "{x}")
     }
 }
 /// The point of it all: nothing of the system's is linked for these.

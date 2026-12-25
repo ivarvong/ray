@@ -211,8 +211,15 @@ pub fn desk() -> Option<&'static Desk> {
     }
 }
 /// The calling thread is part of the profiler and is not to be profiled.
+///
+/// It may have taken a desk already, since starting a thread allocates. That desk goes back: on a Mac the
+/// thread that stops others for a look would come round to it, and stop itself for good.
 pub fn stay_outside() {
-    MINE.set(OUTSIDE);
+    let d = MINE.replace(OUTSIDE);
+    if let (true, Some(&key)) = (d as usize > 1, KEY.get()) {
+        sys::keep(key, null_mut());
+        unsafe { leave(d as *mut c_void) }
+    }
 }
 
 #[cold]

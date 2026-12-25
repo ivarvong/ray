@@ -1,5 +1,5 @@
 //! The same picture on every machine: nine small ones, against fingerprints kept here. They
-//! were made on x86-64 with AVX-512, and hold for AVX2, for ARM and for any number of threads.
+//! were made on x86-64 with AVX-512, and hold for AVX2, for ARM, for Apple silicon and for any number of threads.
 //! A change that means to change pictures changes them: copy the lines that the test prints.
 
 use ::render::{limits::Limits, output, stage::Stage};

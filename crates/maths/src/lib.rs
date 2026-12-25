@@ -42,6 +42,19 @@ fn cbrt(x: f64) -> f64 {
     t.copysign(x)
 }
 
+/// The power of two apart, so that log2(2^n) is n.
+fn log2(x: f64) -> f64 {
+    if !x.is_normal() || x < 0.0 {
+        return msun::log(x) * std::f64::consts::LOG2_E;
+    }
+    let (bits, one) = (x.to_bits(), 1023u64 << 52);
+    let (mut n, mut m) = ((bits >> 52) as i64 - 1023, f64::from_bits(bits & ((1 << 52) - 1) | one));
+    if m > std::f64::consts::SQRT_2 {
+        (n, m) = (n + 1, m * 0.5)
+    }
+    n as f64 + msun::log(m) * std::f64::consts::LOG2_E
+}
+
 macro_rules! symbols { ($($name:ident($($x:ident),+) = $f:path;)+) => { $(
     #[no_mangle]
     extern "C" fn $name($($x: f64),+) -> f64 { $f($($x),+) }
@@ -66,6 +79,10 @@ mod more {
     extern "C" fn exp2(x: f64) -> f64 {
         super::msun::pow(2.0, x)
     }
+    #[no_mangle]
+    extern "C" fn log2(x: f64) -> f64 {
+        super::log2(x)
+    }
     /// Compilers for Linux turn a sine and a cosine of one angle into this.
     ///
     /// # Safety
@@ -77,5 +94,23 @@ mod more {
             *s = a;
             *c = b;
         }
+    }
+    #[repr(C)]
+    pub struct Pair {
+        sin: f64,
+        cos: f64,
+    }
+    /// Compilers for a Mac turn them into this,
+    #[cfg(not(target_arch = "wasm32"))]
+    #[no_mangle]
+    extern "C" fn __sincos_stret(x: f64) -> Pair {
+        let (sin, cos) = super::msun::sincos(x);
+        Pair { sin, cos }
+    }
+    /// and a power of ten into this.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[no_mangle]
+    extern "C" fn __exp10(x: f64) -> f64 {
+        super::msun::pow(10.0, x)
     }
 }

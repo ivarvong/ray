@@ -1,7 +1,7 @@
 # What Ray cannot do
 
 - **No GPU in practice.** `crates/gpu` writes the path tracer as Vulkan and Metal code, and on a software Vulkan driver each of its kernels gives the same bits as on the CPU. Its pictures agree with the 64-bit reference within the noise. Neither has run on a real GPU. As WGSL, for browsers, the same kernels ran on one iPhone's GPU, four scenes right; the page that did it is not in this repository.
-- **Linux on x86-64 is all that it has truly run on.** On an Apple silicon Mac of GitHub's it built, in 28 seconds, and nothing was run. A build for ARM Linux, in an emulator, drew all nine of our test pictures with the same bits as x86-64, so we expect a Mac to do the same. Windows does not build.
+- **Linux and Apple silicon Macs, no Windows.** The unit tests and the quick known answers pass on x86-64 and ARM Linux and on a Mac, and our nine test pictures come out with the same bits on all three. All 872 checks have run on x86-64 Linux only. Windows does not build.
 - **No fog, smoke, skin or hair.** Light changes only at surfaces, and is absorbed inside glass.
 - **No Blender, USD or glTF.** Scenes are its own JSON, with meshes from OBJ files.
 - **No pictures as skies**, and no maps for roughness, bumps or displacement. PNG pictures color surfaces; roughness and shape can come from a shader.

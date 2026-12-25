@@ -26,7 +26,7 @@ That needs Rust 1.86 or newer and nothing else. On 4 cores the build takes about
 
 **What it doesn't**
 
-- It runs on the CPU, not on the GPU. It is tested on Linux on x86-64; on an Apple silicon Mac it builds, and nobody has run it there yet.
+- It runs on the CPU, not on the GPU. It is tested on Linux, on x86-64 and ARM, and on Macs with Apple silicon.
 - No fog, skin or hair, and no import from Blender.
 - Noise removal darkens some pictures, the gem by about 1.4% at 64 samples. `--raw` leaves it out.
 - The scene format will change before a first numbered release. [All the limits](docs/limits.md).

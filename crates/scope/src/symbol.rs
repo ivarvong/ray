@@ -154,13 +154,15 @@ fn link_address(m: &Module) -> Option<u64> {
 }
 
 /// `atos` answers one line per address, or several with a blank line after
-/// each address when asked for inlined functions. Not yet run on a Mac.
+/// each address when asked for inlined functions. It leaves Rust's names as the
+/// linker has them, so `c++filt` spells them out.
 #[cfg(target_os = "macos")]
 fn look_up(m: &Module, addresses: &[u64]) -> Vec<Vec<Line>> {
     let mut args: Vec<String> = ["-i", "-fullPath", "-o", &m.path, "-l"].map(String::from).into();
     args.push(format!("0x{:x}", m.start));
     args.extend(addresses.iter().map(|a| format!("0x{a:x}")));
     let text = run("atos", &args, "").unwrap_or_default();
+    let text = run("c++filt", &["-n".into()], &text).unwrap_or(text);
     let mut all: Vec<Vec<Line>> = text
         .split("\n\n")
         .map(|part| {

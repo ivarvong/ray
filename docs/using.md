@@ -27,7 +27,7 @@ target/release/render image out/mine.json --out out    # out/mine.png, and out/m
 - **From light to picture.** Noise removal across frames, grading, PNG, EXR, and clips through `ffmpeg`.
 - **Shaders without trust.** A shader is a Wasm file. It is read, checked and turned into operations that `render` works out for eight rays at once; not one byte of it is run. A simple shader costs little more time than a built-in material. `shader check` tells you if it makes light from nothing. See the [guide](../crates/shader/GUIDE.md).
 - **Made for programs to use.** Scenes are data, mistakes come back with a path, a line and often a fix, and `explain` answers why a pixel looks as it does.
-- **The same picture every time.** Same scene and seed: the same bits, whatever the number of threads. So far that also holds for every Rust version we tried, every width of vectors, and x86-64 against ARM (in an emulator). A test keeps fingerprints of nine pictures to see that it stays so.
+- **The same picture every time.** Same scene and seed: the same bits, whatever the number of threads. So far that also holds for every Rust version we tried, every width of vectors, and x86-64 against ARM and Apple silicon. A test keeps fingerprints of nine pictures to see that it stays so.
 
 ## What is where
 
@@ -48,7 +48,7 @@ target/release/render image out/mine.json --out out    # out/mine.png, and out/m
 
 ## Help wanted
 
-- **On a Mac:** run the first two commands of [the checks](checks.md), then `sh crates/gpu/mac.sh` (needs Xcode's command line tools). It writes `out/gpu/report.txt`. Please open an issue with that report, pass or fail.
+- **On a Mac:** `sh crates/gpu/mac.sh` tries the experimental engine on its GPU (needs Xcode's command line tools). It writes `out/gpu/report.txt`. Please open an issue with that report, pass or fail.
 - **With a GPU on Linux:** `cargo run --release -p gpu -- all --on vulkan`.
 
 ## The other Ray
