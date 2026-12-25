@@ -466,6 +466,8 @@ mod os {
 
     /// Stops a thread, looks at it and lets it go on. `look` must not allocate
     /// or lock, since the stopped thread may hold the lock.
+    pub static SEEN: [std::sync::atomic::AtomicU64; 8] = [const { std::sync::atomic::AtomicU64::new(0) }; 8];
+    pub fn say(i: usize, v: u64) { SEEN[i].fetch_add(v, std::sync::atomic::Ordering::Relaxed); }
     pub fn while_stopped(port: u32, look: impl FnOnce(Registers)) {
         // ARM_THREAD_STATE64: x0 to x28, fp, lr, sp, pc, each 64 bits, then flags.
         #[repr(C, align(8))]
@@ -473,9 +475,11 @@ mod os {
         let (mut state, mut count) = (State([0; 68]), 68);
         unsafe {
             if thread_suspend(port) != 0 {
+                say(3, 1);
                 return;
             }
             if thread_get_state(port, 6, state.0.as_mut_ptr(), &mut count) == 0 {
+                say(4, 1);
                 let x =
                     |i: usize| (state.0[2 * i] as u64 | (state.0[2 * i + 1] as u64) << 32) as usize;
                 look(Registers { fp: x(29), sp: x(31), pc: x(32) });

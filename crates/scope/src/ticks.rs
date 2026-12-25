@@ -49,13 +49,15 @@ pub fn start(period: u64) {
                 return;
             }
             std::thread::sleep(std::time::Duration::from_nanos(period));
+            sys::say(0, 1);
             for d in thread::all() {
                 let port = d.port.load(std::sync::atomic::Ordering::Acquire);
                 if port == 0 {
                     continue;
                 }
-                let Some(now) = sys::time_of(port) else { continue };
+                let Some(now) = sys::time_of(port) else { sys::say(1, 1); continue };
                 let worked = now.saturating_sub(d.seen.swap(now, Relaxed));
+                sys::say(2, (worked == 0) as u64);
                 if worked > 0 {
                     sys::while_stopped(port, |r| note(d, r, worked));
                 }

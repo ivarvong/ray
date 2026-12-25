@@ -110,6 +110,8 @@ fn finds_what_was_planted() {
         drop(keep);
     }
     let done = watch.finish();
+    #[cfg(target_os = "macos")]
+    eprintln!("rounds, no time, no work, not stopped, looked: {:?}", scope::sys::SEEN);
     eprintln!("{done}\nprocessor time {used:.3} s");
     assert_eq!((done.lost, done.unsent, done.trouble), (0, 0, None));
     assert!(
