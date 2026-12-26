@@ -3,7 +3,8 @@
 use crate::{
     glow,
     pick::{Picks, FEW},
-    sight::Sight,
+    reach::{End, Reach},
+    through::Media,
     tree::Tree,
 };
 use spectra::*;
@@ -28,13 +29,15 @@ pub struct World {
     pub(crate) mirrors: Vec<crate::glint::Mirror>,
     /// Trees over `lights` and `casters`, where there are many.
     many: [Option<Picks>; 2],
-    /// Which of many lamps can be seen from where, once `learn` has looked.
-    sight: Option<Arc<Sight>>,
+    /// Which of many lamps light a place.
+    reach: Option<Reach>,
     /// Where each object is in `lights` and `casters`, plus one.
     places: Vec<[u32; 2]>,
     /// `share` of all lamps up to each that can start light paths.
     starts: Vec<f64>,
     bright: glow::Map,
+    /// Where light doesn't go straight between surfaces.
+    pub(crate) media: Option<Arc<Media>>,
 }
 
 /// Something worth aiming at, with a ball around it.
@@ -76,7 +79,7 @@ pub fn leave(hit: &Hit, dir: Vec3, time: f64) -> Ray {
 impl World {
     pub fn new(objects: Vec<Object>, environment: Arc<dyn Environment>) -> World {
         let bounds: Vec<Option<Aabb>> = objects.iter().map(|o| o.shape.bounds()).collect();
-        let tree = Tree::new(objects.iter().map(|o| &o.shape));
+        let tree = Tree::without(objects.iter().map(|o| &o.shape), |i| objects[i].material.open());
         let points = |o: &Object| o.shape.sample_point(0.0, &mut Rng::new(0, 0, 0, 0)).is_some();
         let ball = |i: usize| {
             bounds[i].map(|b| {
@@ -87,7 +90,12 @@ impl World {
         let lights = objects
             .iter()
             .enumerate()
-            .filter(|(_, o)| o.material.emits() && o.material.aimed() && o.shape.can_sample())
+            .filter(|(_, o)| {
+                !o.material.open()
+                    && o.material.emits()
+                    && o.material.aimed()
+                    && o.shape.can_sample()
+            })
             .filter_map(|(i, o)| {
                 let (center, radius2) = ball(i)?;
                 let brightness = brightness(o, center, radius2.sqrt())?;
@@ -106,7 +114,7 @@ impl World {
         let casters = objects
             .iter()
             .enumerate()
-            .filter(|(_, o)| o.material.focuses() && points(o))
+            .filter(|(_, o)| !o.material.open() && o.material.focuses() && points(o))
             .filter_map(|(i, o)| {
                 ball(i).map(|(center, radius2)| Light {
                     object: i as u32,
@@ -129,7 +137,7 @@ impl World {
         lights: Vec<Light>,
         casters: Vec<Light>,
     ) -> World {
-        let mirrors = World::find_mirrors(&objects);
+        let (mirrors, media) = (World::find_mirrors(&objects), Media::of(&objects).map(Arc::new));
         let mut places = vec![[0; 2]; objects.len()];
         for (which, of) in [&lights, &casters].into_iter().enumerate() {
             for (k, l) in of.iter().enumerate() {
@@ -148,7 +156,7 @@ impl World {
                 upto
             })
             .collect();
-        World {
+        let mut world = World {
             objects,
             environment,
             tree: Arc::new(tree),
@@ -156,11 +164,53 @@ impl World {
             casters,
             mirrors,
             many,
-            sight: None,
+            reach: None,
             places,
             starts,
             bright: glow::Map::default(),
-        }
+            media,
+        };
+        world.reach = world.many[0].is_some().then(|| world.find_reach()).flatten();
+        world
+    }
+
+    /// Whether light is turned or lost between surfaces: `through` then follows
+    /// it, instead of `path`.
+    pub fn has_media(&self) -> bool {
+        self.media.is_some()
+    }
+
+    /// The same, but many lamps are picked by brightness and distance alone: to compare with.
+    #[doc(hidden)]
+    pub fn without_reach(mut self) -> World {
+        self.reach = None;
+        self
+    }
+
+    /// Rays from every lamp, to see what they meet.
+    fn find_reach(&self) -> Option<Reach> {
+        let power: Vec<f64> = self.lights.iter().map(share).collect();
+        let rays = Reach::rays(&power);
+        let ends = host::map(self.lights.len(), |k| {
+            let o = &self.objects[self.lights[k].object as usize];
+            (0..rays[k] as u32)
+                .filter_map(|i| {
+                    let mut rng = Rng::stratified(0x62, k as u32, 1, i);
+                    let (h, _) = o.shape.sample_point(0.0, &mut rng)?;
+                    let [a, b] = rng.pair();
+                    let ((s, t), r, turn) = (h.ng.tangents(), a.sqrt(), std::f64::consts::TAU * b);
+                    let out = s * (r * turn.cos()) + t * (r * turn.sin()) + h.ng * (1.0 - a).sqrt();
+                    let h = self.hit(&leave(&h, out, 0.0))?.0;
+                    Some(End::new(h.p, if h.ng.dot(out) > 0.0 { -h.ng } else { h.ng }, k as u32))
+                })
+                .collect::<Vec<_>>()
+        });
+        Reach::of(
+            ends.into_iter().flatten(),
+            &power.iter().zip(&rays).map(|(p, n)| p / *n as f64).collect::<Vec<_>>(),
+            &|k, p| weight(&self.lights[k], p),
+            &|k| self.lights[k].center,
+        )
     }
 
     fn light(&self, object: u32) -> Option<usize> {
@@ -170,6 +220,9 @@ impl World {
         self.places.get(object as usize)?[1].checked_sub(1).map(|k| k as usize)
     }
 
+    pub(crate) fn light_of(&self, object: u32) -> Option<&Light> {
+        self.light(object).map(|k| &self.lights[k])
+    }
     pub fn lights(&self) -> &[Light] {
         &self.lights
     }
@@ -196,32 +249,6 @@ impl World {
                 .and_then(|b| seen.add(b.min, light.area, &at));
         }
         self.bright = seen.map();
-    }
-    /// Finds out which lamps can be seen from where `camera`'s paths go, if there
-    /// are many. The light stays the same, with less noise where most are hidden.
-    pub fn learn(&mut self, camera: &dyn Camera) {
-        if self.many[0].is_some() {
-            let (open, shut) = camera.shutter();
-            self.sight = Sight::of(self, camera, 0.5 * (open + shut)).map(Arc::new);
-        }
-    }
-    pub(crate) fn weight(&self, lamp: usize, p: Vec3) -> f64 {
-        weight(&self.lights[lamp], p)
-    }
-    /// One lamp for `u`, with its chance as so much out of so much.
-    fn pick_light(&self, p: Vec3, u: f64) -> Option<(&Light, (f64, f64))> {
-        if let (Some(sight), Some(all)) = (&self.sight, &self.many[0]) {
-            let (k, c) = sight.pick(all, &|k, p| self.weight(k, p), p, u);
-            return Some((&self.lights[k], (c, 1.0)));
-        }
-        pick(&self.lights, &self.many[0], p, u)
-    }
-    /// The chance that `pick_light` gives the `k`th.
-    fn chance_of(&self, k: usize, p: Vec3) -> (f64, f64) {
-        if let (Some(sight), Some(all)) = (&self.sight, &self.many[0]) {
-            return (sight.chance(all, &|k, p| self.weight(k, p), k, p), 1.0);
-        }
-        chance(&self.lights, &self.many[0], k, p)
     }
     /// What `start_light` aims at.
     pub fn casters(&self) -> &[Light] {
@@ -279,6 +306,20 @@ impl World {
     /// One light as `sample_light` picks it, with how likely that was.
     pub(crate) fn choose_light(&self, from: Vec3, u: f64) -> Option<(u32, f64)> {
         self.pick_light(from, u).map(|(l, c)| (l.object, c.0 / c.1))
+    }
+    fn pick_light(&self, p: Vec3, u: f64) -> Option<(&Light, (f64, f64))> {
+        if let (Some(r), Some(other)) = (&self.reach, &self.many[0]) {
+            let (k, c) = r.pick(p, u, other, &|k, p| weight(&self.lights[k], p));
+            return Some((&self.lights[k], (c, 1.0)));
+        }
+        pick(&self.lights, &self.many[0], p, u)
+    }
+    /// The chance that it gives the `k`th.
+    fn chance_of(&self, k: usize, p: Vec3) -> (f64, f64) {
+        if let (Some(r), Some(other)) = (&self.reach, &self.many[0]) {
+            return (r.chance(k, p, other, &|k, p| weight(&self.lights[k], p)), 1.0);
+        }
+        chance(&self.lights, &self.many[0], k, p)
     }
     pub(crate) fn light_chance(&self, object: u32, from: Vec3) -> f64 {
         let Some(light) = self.light(object) else { return 0.0 };

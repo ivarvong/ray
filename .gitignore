@@ -2,3 +2,7 @@ target/
 /out/
 *.frame
 __pycache__/
+# scenes/moon-tree/make.py writes these
+/scenes/moon-tree/*/
+/scenes/moon-tree/*.wasm
+/scenes/moon-tree/moon-tree.json

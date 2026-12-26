@@ -360,6 +360,27 @@ pub(crate) fn add(
     out
 }
 
+/// The squares of what one arrival leaves on the pixels it covers, over the
+/// square of all of it: the least there is, wherever it lands. In the middle of
+/// a pixel nearly all stays there; near a corner four share it. By the mean of
+/// all places one near a corner passed for a third sure, and a single stroke
+/// stood as a bright square on the silver ring of the 4K gem.
+fn least_share(filter: f64) -> f32 {
+    if filter <= 0.5 {
+        return 1.0;
+    }
+    let across = |at: f64| {
+        let reach = filter.ceil() as i32 + 1;
+        let (sum, squares) = (-reach..=reach)
+            .map(|i| (1.0 - (at - i as f64).abs() / filter).max(0.0))
+            .fold((0.0, 0.0), |(s, q), w| (s + w, q + w * w));
+        squares / (sum * sum)
+    };
+    // By symmetry from the middle of a pixel to its edge; the least is at one or the other or between.
+    let least = (0..=16).map(|k| across(k as f64 / 32.0)).fold(f64::MAX, f64::min);
+    (least * least) as f32
+}
+
 /// What light paths brought where next to none arrive, brighter than what
 /// camera paths saw there: better left out before noise is removed too.
 pub(crate) fn few(light: &Finished, frame: &Frame, filter: f64) -> Vec<(u32, [f32; 4])> {
@@ -373,7 +394,7 @@ pub(crate) fn few(light: &Finished, frame: &Frame, filter: f64) -> Vec<(u32, [f3
     };
     light.add_to(&mut all);
     // One arrival covers several pixels, which then hold the same luck.
-    let one = if filter <= 0.5 { 1.0 } else { (2.0 / (3.0 * filter)).powi(2) as f32 };
+    let one = least_share(filter);
     let around = |i: usize, r: usize| {
         let (x, y) = (i % w, i / w);
         (y.saturating_sub(r)..(y + r + 1).min(h))
@@ -385,8 +406,11 @@ pub(crate) fn few(light: &Finished, frame: &Frame, filter: f64) -> Vec<(u32, [f3
             if v == [0.0; 3] {
                 return None;
             }
-            let (n, beside) = around(i, 1)
-                .fold((0.0, 0.0), |(n, s), j| (n + 1.0, s + frame.xyz[j].iter().sum::<f32>()));
+            // Without what light paths brought beside it: the edge of an arrival is
+            // dimmer than its middle, and as lucky.
+            let (n, beside) = around(i, 1).fold((0.0, 0.0), |(n, s), j| {
+                (n + 1.0, s + (0..3).map(|c| frame.xyz[j][c] - all.xyz[j][c]).sum::<f32>())
+            });
             if v.iter().sum::<f32>() * n < beside {
                 return None;
             }
@@ -398,4 +422,62 @@ pub(crate) fn few(light: &Finished, frame: &Frame, filter: f64) -> Vec<(u32, [f3
             })
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::caustics::Arrival;
+
+    /// How much of the light of a few arrivals on a dark picture is set aside.
+    fn aside(at: &[[f32; 2]], filter: f64) -> f64 {
+        let s = Settings { filter, ..Settings::default() };
+        let (w, h) = (32, 32);
+        let mut light = Light::default();
+        for &at in at {
+            light.add(
+                &Arrival { at, value: [1.0, 1.0, 1.0] },
+                &s,
+                Crop { x0: 0, y0: 0, x1: w, y1: h },
+            );
+        }
+        let empty = || Frame {
+            width: w,
+            height: h,
+            samples: 1,
+            xyz: vec![[1e-6; 3]; w * h],
+            variance_y: vec![0.0; w * h],
+        };
+        let (light, mut frame) = (light.each(), empty());
+        light.add_to(&mut frame);
+        let all: f64 =
+            frame.xyz.iter().map(|p| f64::from(p[1])).sum::<f64>() - 1e-6 * (w * h) as f64;
+        few(&light, &frame, filter).iter().map(|(_, v)| f64::from(v[1])).sum::<f64>() / all
+    }
+
+    #[test]
+    fn one_arrival_is_set_aside_whole_wherever_it_lands() {
+        for filter in [0.5, 1.0, 1.5] {
+            for k in 0..25 {
+                let at = [16.0 + (k % 5) as f32 * 0.24, 16.0 + (k / 5) as f32 * 0.24];
+                let part = aside(&[at], filter);
+                assert!(part > 0.999, "filter {filter}, at {at:?}: {part}");
+            }
+        }
+    }
+
+    #[test]
+    fn what_many_arrivals_agree_on_stays() {
+        // Even over five pixels by five, by a rule that leaves no pattern.
+        let at: Vec<[f32; 2]> = (0..400)
+            .map(|k| {
+                [
+                    13.5 + 5.0 * (k as f32 * 0.7548777).fract(),
+                    13.5 + 5.0 * (k as f32 * 0.5698403).fract(),
+                ]
+            })
+            .collect();
+        let part = aside(&at, 1.0);
+        assert!(part < 0.1, "{part}");
+    }
 }

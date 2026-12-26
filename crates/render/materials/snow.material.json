@@ -1,0 +1,9 @@
+{
+  "source": {
+    "from": "ice: Picard, Libois & Arnaud, The Cryosphere 10 (2016), and Warren & Brandt, J. Geophys. Res. 113 (2008), D14220; grains: Robledano et al., Nature Communications 14 (2023), 3955",
+    "licence": "measured values",
+    "how": "measured",
+    "note": "density, grain surface and crystals are judged by eye for snow a day old; crystals beside a photograph of sunlit snow"
+  },
+  "material": { "snow": {} }
+}

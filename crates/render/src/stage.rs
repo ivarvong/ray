@@ -13,7 +13,9 @@ use look::lens::{Elements, DOUBLE_GAUSS};
 use look::material::{Conductor, Dielectric, Diffuse};
 use look::optics::{ComplexIndex, Table};
 use look::paint::{Eye, Lay, Own, Paint, Painted, Picture, Place, Under};
+use look::relief::Lies;
 use look::sensor::{Exposure, Grade, Hue};
+use look::snow::{Drift, Flake, Snow, ICE};
 use look::texture::{Edge, Texture};
 use look::worn::{Rub, Stuff, Worn};
 use shader::{
@@ -27,7 +29,9 @@ use spectra::{host::Files, *};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use trace::basic::{Curve, Glow, Shine};
-use trace::{glow, Disk, Instance, Mesh, MeshData, Object, Plane, Quad, Sphere, World};
+use trace::{
+    glow, ground, medium, Disk, Instance, Mesh, MeshData, Object, Plane, Quad, Sphere, World,
+};
 
 /// Shapes and materials are built once and shared by every frame.
 pub struct Stage {
@@ -152,6 +156,20 @@ impl look::worn::Amount for Dye {
     }
     fn key(&self) -> Option<*const ()> {
         Some(self.0.key())
+    }
+}
+/// How thick a fog is, by a pattern that gives a number. It may be up to 1 anywhere.
+impl medium::Density for Dye {
+    fn at(&self, p: Vec3, time: f64) -> f64 {
+        let v = self.0.number(p, vec3(0.0, 0.0, 1.0), 0.0, time);
+        if v > 0.0 {
+            v.min(1.0)
+        } else {
+            0.0
+        }
+    }
+    fn most(&self, _: &Ray) -> (f64, f64) {
+        (1.0, f64::INFINITY)
     }
 }
 fn told_of(a: &Place) -> [f32; shader::door::PLACE] {
@@ -286,7 +304,7 @@ fn work(m: &s::Material) -> usize {
         s::Material::Glass(g) if g.roughness > 0.0 => 10,
         s::Material::Glossy(s::Glossy { roughness: s::Rough::Pattern(_), .. }) => 40,
         s::Material::Metal(s::Metal { roughness: s::Rough::Pattern(_), .. }) => 20,
-        s::Material::Shader(_) => 10,
+        s::Material::Shader(_) | s::Material::Snow(_) => 10,
         s::Material::Matte(s::Matte { color: s::Paint::Pattern(_) })
         | s::Material::Glossy(s::Glossy { color: s::Paint::Pattern(_), .. }) => 10,
         s::Material::Glossy(_) | s::Material::Lacquered(_) | s::Material::Plastic(_) => 1,
@@ -613,6 +631,12 @@ impl<'a> Check<'a> {
                 s::Shape::Disk(_) => "a disk has no corners",
                 s::Shape::Box(_) => "a box has six sides",
                 s::Shape::Shader(_) => "a shape from a shader has no uvs",
+                s::Shape::Ground(x) => {
+                    return once(
+                        [1.0 / (x.high[0] - x.low[0]), 1.0 / (x.high[1] - x.low[1])],
+                        [Edge::Hold; 2],
+                    )
+                }
             };
             self.say(&format!("{path}.material"), format!("{kind}, so the picture on {material:?} cannot cover it once; give the image a size, the metres across one tile"));
             return None;
@@ -884,6 +908,37 @@ impl<'a> Check<'a> {
             s::Material::Plastic(_) | s::Material::Use(_) => {
                 unreachable!("{path}: names are resolved first")
             }
+            s::Material::Snow(x) => {
+                let path = format!("{path}.snow");
+                self.within(&format!("{path}.density"), x.density, 1.0, ICE);
+                self.within(&format!("{path}.surface"), x.surface, 1.0, 300.0);
+                self.within(&format!("{path}.soot"), x.soot, 0.0, 1e-3);
+                self.within(&format!("{path}.crystals"), x.crystals, 0.0, 1.0);
+                self.within(&format!("{path}.grain_mm"), x.grain_mm, 0.0, 5.0);
+                self.within(&format!("{path}.uneven"), x.uneven, 0.0, 2.0);
+                for (name, v) in
+                    [("crumbs", x.crumbs), ("clumps", x.clumps), ("pellets", x.pellets)]
+                {
+                    self.within(&format!("{path}.{name}"), v, 0.0, 4.0);
+                }
+                self.within(&format!("{path}.flash_color"), x.flash_color, 0.0, 4.0);
+                self.within(&format!("{path}.crystal_mm"), x.crystal_mm, 0.02, 50.0);
+                let snow = Snow { density: x.density, surface: x.surface, soot: x.soot };
+                let snow = Drift::new(snow)
+                    .sparkling(x.crystals, x.crystal_mm * 1e-3)
+                    .grained(x.grain_mm * 1e-3, x.uneven)
+                    .strewn(Lies { crumbs: x.crumbs, clumps: x.clumps, lumps: x.pellets })
+                    .parting(x.flash_color);
+                Arc::new(snow)
+            }
+            s::Material::Flake(x) => {
+                self.within(&format!("{path}.flake.roughness"), x.roughness, 0.005, 1.0);
+                Arc::new(Flake { gloss: x.roughness })
+            }
+            s::Material::Fog(x) => match self.fog(&format!("{path}.fog"), x, files) {
+                Some(m) => Arc::new(medium::Loose(m)),
+                None => Arc::new(Diffuse::new(0.5)),
+            },
             s::Material::Light(l) => {
                 let glow = Glow {
                     radiance: Arc::new(self.light(&format!("{path}.light.light"), &l.light)),
@@ -897,6 +952,127 @@ impl<'a> Check<'a> {
             }
         };
         Finish::Even(even)
+    }
+
+    /// Whether what may take any number of steps for one ray is let in here.
+    fn endless(&mut self, path: &str, what: &str) -> bool {
+        if !self.limits.endless {
+            self.say(path, format!("{what} can take any number of steps for one ray, so this renderer doesn't take it; one on your own machine does"));
+        }
+        self.limits.endless
+    }
+
+    fn fog(&mut self, path: &str, x: &s::Fog, files: &dyn Files) -> Option<Arc<dyn Medium>> {
+        if !self.endless(path, "fog") {
+            return None;
+        }
+        let before = self.problems.len();
+        let mut per = |field: &str, c: &s::Curve| {
+            let (path, c) = (format!("{path}.{field}"), self.curve(&format!("{path}.{field}"), c));
+            if let Some(nm) = (360..=830).find(|&nm| !(0.0..=1e9).contains(&c.at(nm as f64))) {
+                self.say(
+                    &path,
+                    format!(
+                        "is {:e} per metre at {nm} nm; it must be from 0 to 1e9",
+                        c.at(nm as f64)
+                    ),
+                );
+            }
+            Arc::new(Baked::new(&*c)) as Curve
+        };
+        let (scatter, absorb) = (per("scatter", &x.scatter), per("absorb", &x.absorb));
+        self.within(&format!("{path}.lean"), x.lean, -0.99, 0.99);
+        let glow =
+            x.glow.as_ref().map(|l| Arc::new(self.light(&format!("{path}.glow"), l)) as Curve);
+        if glow.is_some()
+            && x.density.is_some()
+            && (360..=830).any(|nm| scatter.at(nm as f64) + absorb.at(nm as f64) <= 0.0)
+        {
+            self.say(&format!("{path}.glow"), "with a density, what glows has to turn or absorb a little light at every wavelength, or no ray ever stops in it");
+        }
+        let even: Arc<dyn Medium> = Arc::new(medium::Haze { scatter, absorb, glow, lean: x.lean });
+        let density: Option<Arc<dyn medium::Density>> = match &x.density {
+            None => None,
+            Some(s::Density::Shader(p)) => {
+                if self.blind {
+                    return None;
+                }
+                let r = self.shader(&format!("{path}.density"), Kind::Pattern, p, files)?;
+                if r.shader.stage(shader::door::Stage::Number).is_none() {
+                    self.say(
+                        &format!("{path}.density.shader.file"),
+                        format!("{} gives a colour and no number: it exports no `number`", p.file),
+                    );
+                    return None;
+                }
+                Some(Arc::new(Dye(r)))
+            }
+            Some(s::Density::Grid(g)) => {
+                let path = format!("{path}.density.grid");
+                self.reach(&path, &[g.low.to_array(), g.high.to_array()].concat());
+                // In bytes, which on a 32-bit machine run out sooner.
+                let long = g
+                    .size
+                    .iter()
+                    .try_fold(4usize, |n, k| n.checked_mul(*k as usize))
+                    .filter(|n| g.size.iter().all(|k| *k >= 2) && (*n as u64) < 1 << 35);
+                let Some(long) = long else {
+                    self.say(
+                        &format!("{path}.size"),
+                        "needs at least 2 along each side, and no more in all than fit a file",
+                    );
+                    return None;
+                };
+                let bytes = match files.read(&g.file) {
+                    Ok(b) => b,
+                    Err(e) => {
+                        self.say(&format!("{path}.file"), format!("cannot read {e}"));
+                        return None;
+                    }
+                };
+                if bytes.len() != long {
+                    self.say(
+                        &format!("{path}.file"),
+                        format!(
+                            "{} has {} bytes; {} by {} by {} numbers of 4 bytes are {}",
+                            g.file,
+                            bytes.len(),
+                            g.size[0],
+                            g.size[1],
+                            g.size[2],
+                            long
+                        ),
+                    );
+                    return None;
+                }
+                if !self.texels(&format!("{path}.file"), long / 4, "in it") {
+                    return None;
+                }
+                let values: Vec<f32> = bytes
+                    .chunks_exact(4)
+                    .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+                    .collect();
+                if let Some(i) = values.iter().position(|v| !(0.0..=1e9).contains(v)) {
+                    self.say(
+                        &format!("{path}.file"),
+                        format!(
+                            "{} is {} at number {i}, counted from 0; densities are 0 or more",
+                            g.file, values[i]
+                        ),
+                    );
+                    return None;
+                }
+                let made = medium::Grid::new(g.low, g.high, g.size.map(|n| n as usize), values);
+                if made.is_none() {
+                    self.say(&format!("{path}.high"), "must be beyond low, in x, y and z");
+                }
+                made.map(|m| Arc::new(m) as Arc<dyn medium::Density>)
+            }
+        };
+        (self.problems.len() == before).then(|| match density {
+            Some(density) => Arc::new(medium::Drift { of: even, density }),
+            None => even,
+        })
     }
 
     fn shape(&mut self, path: &str, shape: &s::Shape, files: &dyn Files) -> Option<Arc<dyn Shape>> {
@@ -1038,6 +1214,15 @@ impl<'a> Check<'a> {
                     uvs: x.uvs.clone(),
                 },
             ),
+            s::Shape::Ground(x) => {
+                let key = format!("{x:?}");
+                if let Some(seen) = self.meshes.get(&key) {
+                    return seen.clone();
+                }
+                let made = self.ground(&format!("{path}.ground"), x, files);
+                self.meshes.insert(key, made.clone());
+                made
+            }
             s::Shape::Shader(x) => {
                 let key = format!("{x:?}");
                 if let Some(seen) = self.solids.get(&key) {
@@ -1100,6 +1285,168 @@ impl<'a> Check<'a> {
             }
         };
         made.filter(|_| self.problems.len() == before)
+    }
+
+    fn ground(&mut self, path: &str, x: &s::Ground, files: &dyn Files) -> Option<Arc<dyn Shape>> {
+        if !self.endless(path, "ground") {
+            return None;
+        }
+        let before = self.problems.len();
+        self.reach(
+            path,
+            &[&x.low[..], &x.high, &x.near.to_array(), &[x.radius.unwrap_or(0.0)]].concat(),
+        );
+        if !(x.low[0] < x.high[0] && x.low[1] < x.high[1]) {
+            self.say(&format!("{path}.high"), "must be beyond low, both in x and in y");
+        }
+        if let Some(r) = x.radius {
+            self.positive(&format!("{path}.radius"), r);
+        }
+        self.positive(&format!("{path}.least"), x.least);
+        self.within(&format!("{path}.fades"), x.fades, 0.0, 1.0);
+        self.within(&format!("{path}.rings"), x.rings as f64, 0.0, 16_384.0);
+        self.count(&format!("{path}.maps"), "maps", x.maps.len(), ground::MAPS);
+        if let Some(r) = &x.rough {
+            self.positive(&format!("{path}.rough.size"), r.size);
+            self.positive(&format!("{path}.rough.height"), r.height);
+            self.reach(&format!("{path}.rough"), &[r.size, r.height]);
+            if !(r.keeps > 0.0 && r.keeps <= 1.0) {
+                self.say(
+                    &format!("{path}.rough.keeps"),
+                    format!("must be more than 0 and at most 1, found {}", r.keeps),
+                );
+            }
+        }
+        if let Some(c) = &x.craters {
+            self.positive(&format!("{path}.craters.size"), c.size);
+            self.reach(&format!("{path}.craters"), &[c.size]);
+            if !(c.crowded > 0.0 && c.crowded <= 1.0) {
+                self.say(
+                    &format!("{path}.craters.crowded"),
+                    format!("must be more than 0 and at most 1, found {}", c.crowded),
+                );
+            }
+        }
+        if self.problems.len() > before {
+            return None;
+        }
+        let mut maps: Vec<ground::Map> = Vec::new();
+        for (i, m) in x.maps.iter().enumerate() {
+            let path = format!("{path}.maps[{i}]");
+            let made = self.heights(&path, m, files)?;
+            let [a, b] = made.area();
+            let out = |lo: [f64; 2], hi: [f64; 2]| {
+                (0..2).any(|k| lo[k] < a[k] - 1e-6 * m.step || hi[k] > b[k] + 1e-6 * m.step)
+            };
+            if i == 0 && out(x.low, x.high) {
+                self.say(&path, format!("goes from {a:?} to {b:?}; the first map has to cover all of the ground, from {:?} to {:?}", x.low, x.high));
+                return None;
+            }
+            if i > 0 && m.step >= x.maps[i - 1].step {
+                self.say(
+                    &format!("{path}.step"),
+                    "is no finer than the map before it; list maps from coarse to fine",
+                );
+                return None;
+            }
+            maps.push(match m.rim {
+                Some(r) => {
+                    self.positive(&format!("{path}.rim"), r);
+                    made.rim(r)
+                }
+                None => made,
+            });
+        }
+        let (up, at) = trace::relief::over(x.near, x.radius);
+        let detail =
+            |up: f64| ground::Detail { least: x.least, near: [at[0], at[1], up], fades: x.fades };
+        let rough = x.rough.as_ref().map(|r| ground::Rough {
+            size: r.size,
+            height: r.height,
+            keeps: r.keeps,
+        });
+        let craters =
+            x.craters.as_ref().map(|c| ground::Craters { size: c.size, crowded: c.crowded });
+        // How far above ground `near` is, by the maps.
+        let above = up
+            - maps
+                .iter()
+                .rev()
+                .find(|m| {
+                    let [a, b] = m.area();
+                    (0..2).all(|k| at[k] >= a[k] && at[k] <= b[k])
+                })
+                .map_or(0.0, |m| ground::Height::at(m, at[0], at[1])[0]);
+        let Some(mut made) =
+            ground::Ground::new(maps, rough, craters, detail(above), x.seed as u64)
+        else {
+            self.say(path, "has numbers that no ground can be made of");
+            return None;
+        };
+        if x.rings > 0 {
+            let far = (0..2)
+                .map(|k| (x.low[k] - at[k]).abs().max((x.high[k] - at[k]).abs()))
+                .fold(0.0, f64::max);
+            let (n, rings) = made.rings(x.rings as usize, far);
+            if !self.texels(
+                &format!("{path}.rings"),
+                n.saturating_mul(n).saturating_mul(rings),
+                "in rings",
+            ) {
+                return None;
+            }
+            made = made.with_rings(n, far);
+        }
+        let shape = trace::Relief::new(Arc::new(made), x.low, x.high, x.radius);
+        if shape.is_none() {
+            self.say(
+                path,
+                "is lower than the middle of its ball somewhere, or its heights are no numbers",
+            );
+        }
+        shape.map(|s| Arc::new(s) as Arc<dyn Shape>)
+    }
+
+    fn heights(&mut self, path: &str, m: &s::HeightMap, files: &dyn Files) -> Option<ground::Map> {
+        let before = self.problems.len();
+        self.positive(&format!("{path}.step"), m.step);
+        self.reach(path, &[&m.corner[..], &[m.step * m.across as f64]].concat());
+        self.within(&format!("{path}.across"), m.across as f64, 4.0, 1e6);
+        if self.problems.len() > before {
+            return None;
+        }
+        let bytes = match files.read(&m.file) {
+            Ok(b) => b,
+            Err(e) => {
+                self.say(&format!("{path}.file"), format!("cannot read {e}"));
+                return None;
+            }
+        };
+        let across = m.across as usize;
+        let rows = bytes.len() / 4 / across;
+        if rows < 4 || rows * across * 4 != bytes.len() {
+            self.say(&format!("{path}.file"), format!("{} has {} bytes, which is not 4 or more rows of {across} heights of 4 bytes each", m.file, bytes.len()));
+            return None;
+        }
+        if !self.texels(&format!("{path}.file"), rows * across, "in it") {
+            return None;
+        }
+        let heights: Vec<f32> =
+            bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+        if let Some(i) = heights.iter().position(|h| !(h.abs() as f64 <= self.limits.reach)) {
+            self.say(&format!("{path}.file"), format!("{} is {} at height {} of row {}, counted from 0; places with no height have to be filled in", m.file, heights[i], i % across, i / across));
+            return None;
+        }
+        ground::Map::new(m.corner, m.step, across, rows, heights)
+    }
+    /// Sets room aside for heights, which take about as much as pixels do.
+    fn texels(&mut self, path: &str, n: usize, which: &str) -> bool {
+        let Some(left) = self.texels.checked_sub(n) else {
+            self.say(path, format!("there are {n} heights {which} and room for {} more; all maps, rings and pictures together may have {}", self.texels, self.limits.texels));
+            return false;
+        };
+        self.texels = left;
+        true
     }
 
     /// Between its views a moving camera can come nearer to what it keeps sharp
@@ -1553,6 +1900,13 @@ impl Stage {
                 }
                 _ => None,
             });
+            if let (
+                s::Shape::Quad(_) | s::Shape::Disk(_) | s::Shape::Ground(_),
+                Some(s::Material::Fog(_)),
+            ) = (&o.shape, scene.materials.get(&o.material))
+            {
+                c.say(&format!("{path}.material"), "is a fog, which needs a closed shape to fill, such as a box or a sphere, or a plane to lie under");
+            }
             shapes.extend(made);
         }
         let solids = scene
@@ -1626,6 +1980,7 @@ impl Stage {
     pub fn world(&self, frame: u32) -> World {
         let shutter = self.shutter(frame);
         let eye = self.eye(frame);
+        let who = std::cell::OnceCell::new();
         let objects = self
             .scene
             .objects
@@ -1660,7 +2015,14 @@ impl Stage {
                         home: self.home(o, frame),
                     })
                         as Arc<dyn Material>,
-                    (Finish::Even(m), _) => m.clone(),
+                    (Finish::Even(m), _) => {
+                        match m.as_any().and_then(|m| m.downcast_ref::<Drift>()) {
+                            Some(snow) => {
+                                Arc::new(snow.seen(who.get_or_init(|| self.who(frame)).clone()))
+                            }
+                            None => m.clone(),
+                        }
+                    }
                     (Finish::Worn { ready, body, over }, lay) => {
                         let paint =
                             over.as_ref().and_then(|o| o.paint(lay, eye, &own)).map(|p| p.0);
@@ -1748,6 +2110,15 @@ impl Stage {
             at,
             pixel: c.sensor_mm / c.focal_mm / self.scene.film.width as f64,
             samples: self.scene.film.samples as f64,
+        }
+    }
+    /// The same for snow, whose crystals flash straight at the camera.
+    fn who(&self, frame: u32) -> look::sparkle::Eye {
+        let c = &self.scene.camera;
+        look::sparkle::Eye {
+            rig: self.camera(frame).rig,
+            lens: c.focal_mm * 1e-3 / c.f_number,
+            pixel: self.eye(frame).pixel,
         }
     }
     /// What to tell people when shaders lost light: how often, and which. `lost`

@@ -7,7 +7,7 @@ use crate::{
     near::{Near, Plan},
     path::{self, Bounce, Observer, Source, Vertex},
     split::Split,
-    spread,
+    spread, through,
     watch::{self, Progress, Watch},
     weigh,
     work::{self, Clock},
@@ -137,6 +137,18 @@ pub trait Batch: Send + Sync {
     /// `caustics::arrivals`.
     fn arrivals(&self, _crop: Crop, _batch: u64, _out: &mut Vec<caustics::Arrival>) -> u64 {
         0
+    }
+}
+
+/// Takes samples one at a time, as if there were no tracer: for one that meets
+/// what it doesn't know.
+pub struct Alone<'a>(pub Shot<'a>);
+impl Batch for Alone<'_> {
+    fn size(&self) -> usize {
+        64
+    }
+    fn take(&self, samples: &[Sample]) -> Vec<Taken> {
+        samples.iter().map(|a| self.0.one(a.x, a.y, a.k)).collect()
     }
 }
 
@@ -282,6 +294,20 @@ pub fn render_watched(
 ) -> Image {
     let clock = Clock::start();
     let weighed;
+    let plain;
+    let s = if world.has_media() {
+        plain = Settings {
+            light_paths: 0.0,
+            weigh: false,
+            gather: false,
+            spread: false,
+            tracer: None,
+            ..s.clone()
+        };
+        &plain
+    } else {
+        s
+    };
     let s = if s.weigh {
         weighed = Settings {
             light_paths: weigh::light_paths(world, camera, s),
@@ -440,8 +466,11 @@ pub struct Shot<'a> {
 
 impl<'a> Shot<'a> {
     pub fn new(world: &'a World, camera: &'a dyn Camera, s: &'a Settings) -> Self {
-        let split = (s.light_paths > 0.0 && camera.connects() && world.casts_caustics())
-            .then_some(Split { camera, samples: s.samples as f64, light_paths: s.light_paths });
+        let split = (s.light_paths > 0.0
+            && !world.has_media()
+            && camera.connects()
+            && world.casts_caustics())
+        .then_some(Split { camera, samples: s.samples as f64, light_paths: s.light_paths });
         Shot { world, camera, s, split, near: None, sparks: None }
     }
 
@@ -576,15 +605,18 @@ impl<'a> Shot<'a> {
         watch.pass_done();
     }
 
-    fn add(&self, p: &mut Pixel, x: usize, y: usize, k: u32) {
+    fn one(&self, x: usize, y: usize, k: u32) -> Taken {
         let (l, t) = sample(self, x, y, k, &mut ());
-        let mut t = Taken {
+        Taken {
             film: self.s.sensor.expose(&l, t.radiance),
             albedo: l.to_xyz(t.guide.albedo),
             normal: t.guide.normal.to_array(),
             depth: t.guide.depth,
             rays: t.rays,
-        };
+        }
+    }
+    fn add(&self, p: &mut Pixel, x: usize, y: usize, k: u32) {
+        let mut t = self.one(x, y, k);
         if let Some(sparks) = self.sparks {
             sparks.cut(self, (x, y, k), &mut t.film, &mut t.rays);
         }
@@ -824,7 +856,11 @@ fn sample(
     (
         l,
         start.map_or(path::Traced::DARK, |mut s| {
-            path::trace(world, s.ray, s.weight, &l, &mut s.rng, limit, watch)
+            if world.has_media() {
+                through::trace(world, s.ray, s.weight, &l, &mut s.rng, limit, watch)
+            } else {
+                path::trace(world, s.ray, s.weight, &l, &mut s.rng, limit, watch)
+            }
         }),
     )
 }

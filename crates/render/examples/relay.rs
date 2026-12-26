@@ -143,9 +143,8 @@ fn trace_on(a: &[String]) -> Result<(), Fault> {
         (w.parse()?, h.parse()?, seed.parse()?, samples.parse()?);
     let passes: u64 = rest.first().map_or(Ok(u64::MAX), |p| p.parse())?;
     let (stage, out) = (stage(scene)?, Path::new(out));
-    let mut world = stage.world(0);
+    let world = stage.world(0);
     let camera = stage.camera(0);
-    world.learn(&camera);
     let mut sum = Sum::new(width, height);
     // Samples that go where noise was seen would lean the same way in every pass.
     for pass in 0..passes {

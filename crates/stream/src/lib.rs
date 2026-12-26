@@ -41,6 +41,9 @@ impl Default for Stream {
 impl Tracer for Stream {
     fn prepare<'a>(&self, shot: Shot<'a>) -> Box<dyn Batch + 'a> {
         let world = shot.world;
+        if world.has_media() {
+            return Box::new(trace::render::Alone(shot));
+        }
         let mut kernels = Vec::new();
         let mut known: Vec<(*const (), u32)> = Vec::new();
         let kinds = world

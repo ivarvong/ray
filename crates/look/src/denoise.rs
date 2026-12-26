@@ -421,19 +421,12 @@ impl Basics {
                 return true;
             }
             // Nearly every pixel ends here, without its medians.
-            if (0..3).all(|c| common(&planes[c], w, h, i % w, i / w, v[c] / 6.0)) {
+            if (0..3).all(|c| common(&planes[c], w, h, i % w, i / w, v[c] / 3.0)) {
                 return false;
             }
             let m: [f32; 3] =
                 std::array::from_fn(|c| median(&planes[c], w, h, i % w, i / w).max(1e-20));
-            let (all, usual) = (v.iter().sum::<f32>(), m.iter().sum::<f32>());
-            (0..3).any(|c| {
-                (unsure > 0.4 * v[1].abs() && v[c] > 20.0 * m[c]
-                    || unsure > 0.4 * (v[1] - m[1]).abs()
-                        && v[c] > 6.0 * m[c]
-                        && v[c] / all > 1.5 * m[c] / usual)
-                    && alone(c)
-            })
+            (0..3).any(|c| unsure > 0.4 * (v[1] - m[1]).abs() && v[c] > 3.0 * m[c] && alone(c))
         });
         // Strays count for nothing, so they must not widen what looks like noise.
         let (mut quiet, mut y) = (known, plane(1));
@@ -482,7 +475,9 @@ impl Basics {
                 .map(|(a, b)| (a / (b + 1e-30)).max(0.05))
                 .collect()
         });
-        let broad = blur(&y, w, h, 4);
+        // A small lamp would light up a whole square of these means, and all in
+        // it would look unlike all around it. So it is left out of them.
+        let broad = without_lamps(&y, &quiet, w, h);
         let broad_variance = blur(&quiet, w, h, 4).into_iter().map(|v| v / 81.0).collect();
         // Square root evens out noise between dark and bright.
         let soft = blur(&y.iter().map(|v| v.max(0.0).sqrt()).collect::<Vec<_>>(), w, h, 1);
@@ -520,6 +515,41 @@ impl Basics {
     fn index(&self, x: i32, y: i32) -> usize {
         (y.clamp(0, self.h - 1) * self.w + x.clamp(0, self.w - 1)) as usize
     }
+}
+
+/// Means over the 9×9 around each pixel, without what is far brighter than they
+/// are and surely so. What may be luck stays in: it is part of the light there.
+fn without_lamps(y: &[f32], variance: &[f32], w: i32, h: i32) -> Vec<f32> {
+    /// This many times the mean.
+    const FAR: f32 = 4.0;
+    /// Its noise is at most this part of it.
+    const SURE: f32 = 0.5;
+    let mut mean = blur(y, w, h, 4);
+    let mut left = 0;
+    // Leaving one out brings the mean down, and then others stand out too.
+    for _ in 0..3 {
+        let stays: Vec<f32> = (0..y.len())
+            .map(|p| {
+                if y[p] > FAR * mean[p] && variance[p] < (SURE * y[p]).powi(2) {
+                    0.0
+                } else {
+                    1.0
+                }
+            })
+            .collect();
+        let out = stays.iter().filter(|s| **s == 0.0).count();
+        if out == left {
+            break;
+        }
+        left = out;
+        let some = blur(&y.iter().zip(&stays).map(|(y, s)| y * s).collect::<Vec<_>>(), w, h, 4);
+        for ((m, some), n) in mean.iter_mut().zip(some).zip(blur(&stays, w, h, 4)) {
+            if n > 0.0 {
+                *m = some / n
+            }
+        }
+    }
+    mean
 }
 
 /// The pixels beside `i`.

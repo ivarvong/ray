@@ -10,4 +10,4 @@ Someone far from home put up a Christmas tree under the Earth, on a Moon with sn
 - **After tracing:** light that only one machine had found was spread over its neighborhood, 0.4% of all light, and lone bright pixels took the value of those around them. Seven small boxes were rendered again after mends in the scene and laid in. A strip of 200 by 15 pixels at the far edge of the plain was evened out by a filter.
 - **Graded, outside Ray:** a film curve, a small glow, fine grain, the needles' middle tones a little brighter, and the dim light on the snow a little paler.
 
-**The scene is not here yet.** It needs a snow material and other changes to the engine that come with Ray's next version, and follows with it. [scenes/moon-tree](../scenes/moon-tree/README.md) is an earlier one, with a ring of machinery behind the tree.
+**Make it yourself.** [scenes/moon-tree](../scenes/moon-tree/README.md) has the programs that build the whole scene, and one command that runs them. What comes out is the picture before grading.

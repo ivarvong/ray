@@ -4,7 +4,7 @@
 
 use crate::device::Device;
 use crate::picture::Renderer;
-use crate::scene::{balls, flatten, Search};
+use crate::scene::{flatten, worth, Search};
 use proof::{
     image::{blocks, compare},
     pipeline,
@@ -62,13 +62,13 @@ pub fn kernel(
 /// in a million paths, most runs of the other lack: their spread looks smaller than it
 /// is, and a test of blocks takes that for a difference in light.
 pub fn world(s: &Stage, search: Search) -> trace::World {
-    let balls = balls(s, 0, search);
+    let balls = search(s, 0);
     s.world(0).with_mirrors(|o| balls.contains_key(&(o as usize)))
 }
 /// Blocks from the 64-bit renderer, whose light paths make caustics clean. Light stays in
 /// the pixel where it was found: `spread` and `weigh` are for pictures, not for tests.
 pub fn reference(s: &Stage, samples: u32, seeds: u32) -> Runs {
-    let (world, camera) = (world(s, Search::Worth), s.camera(0));
+    let (world, camera) = (world(s, worth), s.camera(0));
     (0..seeds)
         .map(|k| {
             blocks(

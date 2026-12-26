@@ -19,6 +19,16 @@ this way.
     render preview my/NAME.material.json      look at it on the standard scene
     render materials                          all there are, and where they are from
 
+## Snow
+`snow` is deep snow by what it is made of: density, how fine its grains are, soot, and flat
+crystals that flash one by one. Light comes back where it went in, which is right where a
+pixel is a millimetre or more. `grain_mm` is how deep its fine grain is and `uneven` how
+much grain and crystals differ from place to place, so a shape needs only its hills
+(`cargo run --release -p look --example bank` makes a metre of them). Grain and flashes are
+of the size of a pixel, so they stay with the snow as the camera moves and even out from
+afar. Light does the rest: sun from the side or from ahead, and `bounces` of 40 or so, as
+snow keeps next to nothing.
+
 ## Use one
 | In a scene | Means |
 |---|---|

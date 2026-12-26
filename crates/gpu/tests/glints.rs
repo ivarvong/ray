@@ -5,7 +5,7 @@ use gpu::{
     agree,
     device::{Device, Reference},
     picture::Renderer,
-    scene::{flatten, flatten_for, Search},
+    scene::{all, flatten, flatten_for, never, Search},
     standin::{StandIn, Way},
     vulkan::Vulkan,
 };
@@ -20,7 +20,7 @@ fn stage(text: &str) -> Stage {
 fn runs(s: &Stage, search: Search, light: f32, samples: u32, seeds: u32) -> agree::Runs {
     let d = StandIn::widest(8);
     let mut flat = flatten_for(s, 0, Path::new("."), search).unwrap();
-    assert_eq!(flat.needs.glints, search == Search::All);
+    assert_eq!(flat.needs.glints, !search(s, 0).is_empty());
     flat.gathers = false;
     let mut r = Renderer::new(&d, &flat).unwrap();
     r.follow_light(&d, &flat, light / samples as f32).unwrap();
@@ -45,7 +45,7 @@ fn as_bright_as_by_luck() {
             continue;
         }
         let s = stage(&text);
-        let (world, camera) = (agree::world(&s, Search::Never), s.camera(0));
+        let (world, camera) = (agree::world(&s, never), s.camera(0));
         let theirs: agree::Runs = (0..12)
             .map(|k| {
                 blocks(
@@ -73,7 +73,7 @@ fn as_bright_as_by_luck() {
         for light in [0.0, 16.0] {
             checks.extend(agree::verdicts(
                 &format!("{what}, {light} light paths"),
-                &runs(&s, Search::All, light, 512, 12),
+                &runs(&s, all, light, 512, 12),
                 &theirs,
                 s.scene.film.width,
             ));
@@ -94,18 +94,18 @@ const MIRRORED: &str = r#"{ "film": { "width": 48, "height": 32 }, "camera": { "
 #[test]
 fn less_noise_than_by_luck() {
     let s = stage(MIRRORED);
-    let seen: Vec<[f64; 2]> = [Search::All, Search::Never]
+    let seen: Vec<[f64; 2]> = [all as Search, never]
         .into_iter()
         .map(|how| {
-            let all = runs(&s, how, 0.0, 256, 64);
-            let n = all.len() as f64;
+            let shots = runs(&s, how, 0.0, 256, 64);
+            let n = shots.len() as f64;
             let (mut light, mut noise) = (0.0, 0.0);
-            for b in 0..all[0].len() {
-                let m = all.iter().map(|r| r[b][1]).sum::<f64>() / n;
+            for b in 0..shots[0].len() {
+                let m = shots.iter().map(|r| r[b][1]).sum::<f64>() / n;
                 light += m;
-                noise += all.iter().map(|r| (r[b][1] / m - 1.0).powi(2)).sum::<f64>() / (n - 1.0);
+                noise += shots.iter().map(|r| (r[b][1] / m - 1.0).powi(2)).sum::<f64>() / (n - 1.0);
             }
-            [light, noise / all[0].len() as f64]
+            [light, noise / shots[0].len() as f64]
         })
         .collect();
     println!(
@@ -142,7 +142,7 @@ fn only_where_it_is_worth_its_time() {
 #[test]
 fn pictures_match_bit_for_bit() {
     let scenes = proof::glints::scenes();
-    let all: Vec<_> = [0, 1, 3, 5]
+    let flats: Vec<_> = [0, 1, 3, 5]
         .iter()
         .map(|&k: &usize| {
             (
@@ -151,14 +151,14 @@ fn pictures_match_bit_for_bit() {
                     &agree::stage(&scenes[k].1, Path::new("."), Some((32, 18))).unwrap(),
                     0,
                     Path::new("."),
-                    Search::All,
+                    all,
                 )
                 .unwrap(),
             )
         })
         .collect();
     std::thread::scope(|s| {
-        for (name, flat) in &all {
+        for (name, flat) in &flats {
             s.spawn(move || {
                 assert!(flat.needs.glints);
                 let shot = |d: &dyn Device| {

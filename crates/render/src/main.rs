@@ -419,6 +419,9 @@ fn scene_word(m: &scene::Material) -> &'static str {
         scene::Material::Glossy(_) => "glossy",
         scene::Material::Matte(_) => "matte",
         scene::Material::Lacquered(_) => "lacquered",
+        scene::Material::Snow(_) => "snow",
+        scene::Material::Flake(_) => "flake",
+        scene::Material::Fog(_) => "fog",
         scene::Material::Light(_) => "light",
         scene::Material::Shader(_) => "shader",
         _ => "",
@@ -476,14 +479,10 @@ fn settings(stage: &Stage, o: &Options, frame: u32) -> Settings {
 fn trace_frame(stage: &Stage, o: &Options, frame: u32) -> Shot {
     let s = settings(stage, o, frame);
     let shown = AtomicU32::new(0);
-    let mut world = {
+    let world = {
         let _s = scope::stage("build world");
         stage.world(frame)
     };
-    if s.gather {
-        let _s = scope::stage("learn lamps");
-        world.learn(&stage.camera(frame));
-    }
     let mut tracing = scope::stage("trace");
     tracing.note("render.frame", frame);
     let image = trace::render_watched(

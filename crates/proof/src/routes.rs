@@ -371,9 +371,7 @@ pub fn rendered(
     reps: u32,
     change: impl Fn(&mut trace::Settings),
 ) -> Vec<Vec<[f64; 3]>> {
-    // As `render` does: with many lamps, which can be seen from where is learned first.
-    let (mut world, camera) = (s.world(0), s.camera(0));
-    world.learn(&camera);
+    let (world, camera) = (s.world(0), s.camera(0));
     (0..reps)
         .map(|k| {
             let mut set =

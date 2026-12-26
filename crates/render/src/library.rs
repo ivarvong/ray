@@ -16,7 +16,7 @@ use std::sync::Arc;
 macro_rules! ours { ($($name:literal)*) => { &[$(($name, include_str!(concat!("../materials/", $name, ".material.json")))),*] } }
 /// The starter library: every file in `materials/`.
 pub const OURS: &[(&str, &str)] = ours! {
-    "aluminium" "chromium" "copper" "crown" "crystal" "diamond" "flint" "gold" "iron" "nickel" "pa12" "petg" "pla" "silica" "silver" "titanium"
+    "aluminium" "chromium" "copper" "crown" "crystal" "diamond" "flint" "gold" "iron" "nickel" "pa12" "petg" "pla" "silica" "silver" "snow" "titanium"
 };
 
 /// How many files one material may be made from, each naming the next.
@@ -220,9 +220,13 @@ impl<'a> Library<'a> {
                 }
                 self.resolve(&changed).map_err(|(_, m)| (".use.with".into(), m))?
             }
-            Material::Matte(_) | Material::Glossy(_) | Material::Light(_) | Material::Shader(_) => {
-                m.clone()
-            }
+            Material::Matte(_)
+            | Material::Glossy(_)
+            | Material::Snow(_)
+            | Material::Fog(_)
+            | Material::Flake(_)
+            | Material::Light(_)
+            | Material::Shader(_) => m.clone(),
         })
     }
 

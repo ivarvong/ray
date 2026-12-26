@@ -29,6 +29,8 @@ pub enum Bounce {
     Mirror,
     Reflect,
     Refract,
+    /** inside what fills it */
+    Turn,
 }
 
 /// Watches a path. The renderer uses `()`, which compiles to nothing.
@@ -69,7 +71,7 @@ impl Traced {
 }
 
 /// Lobes at least this sharp count as mirrors for the guides.
-const SHARP: f64 = 60.0;
+pub(crate) const SHARP: f64 = 60.0;
 
 /// How far a camera path goes and what it leaves to light paths.
 #[derive(Clone, Copy)]

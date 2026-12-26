@@ -132,6 +132,12 @@ struct Middles {
     hi: [f32; 4],
 }
 impl Middles {
+    /// Whether the things lie more than 65,536 times as far from zero as from one another.
+    fn blurred(&self) -> bool {
+        let most = |f: &dyn Fn(usize) -> f32| (0..3).map(f).fold(0.0, f32::max);
+        most(&|a| self.lo[a].abs().max(self.hi[a].abs()))
+            > 65_536.0 * most(&|a| self.hi[a] - self.lo[a])
+    }
     const EMPTY: Middles = Middles { lo: [f32::INFINITY; 4], hi: [f32::NEG_INFINITY; 4] };
     #[inline(always)]
     fn with(self, i: &Item) -> Middles {
@@ -206,9 +212,9 @@ impl Bvh {
     /// and returns the number that `walk` will report for it.
     pub fn build(
         n: usize,
-        bounds: impl Fn(u32) -> Aabb,
+        bounds: impl Fn(u32) -> Aabb + Sync,
         leaf: usize,
-        alone: impl Fn(u32) -> bool,
+        alone: impl Fn(u32) -> bool + Sync,
         mut number: impl FnMut(&mut dyn Iterator<Item = u32>) -> u32,
     ) -> Bvh {
         if n == 0 {
@@ -217,20 +223,24 @@ impl Bvh {
         assert!(leaf.is_power_of_two(), "a leaf for {leaf}");
         // Rounded around one of the things, so that they keep their digits
         // where most of them are. Rough boxes only decide who goes where.
+        let from = |id: u32, middle: Vec3| {
+            let b = bounds(id);
+            Item::new(
+                (b.min - middle).to_array().map(|c| c as f32),
+                (b.max - middle).to_array().map(|c| c as f32),
+                id,
+                alone(id),
+            )
+        };
         let middle = bounds(n as u32 / 2).center();
-        let mut items: Vec<Item> = (0..n as u32)
-            .map(|id| {
-                let b = bounds(id);
-                Item::new(
-                    (b.min - middle).to_array().map(|c| c as f32),
-                    (b.max - middle).to_array().map(|c| c as f32),
-                    id,
-                    alone(id),
-                )
-            })
-            .collect();
+        let mut items: Vec<Item> = (0..n as u32).map(|id| from(id, middle)).collect();
         let (all, middles) = survey(&items);
-        let tree = split(&mut items, all, middles, &mut no_bins(), 0, leaf.ilog2(), 0);
+        let tree = split(&mut items, all, middles, &mut no_bins(), 0, leaf.ilog2(), 0, &|items| {
+            let middle = bounds(items[items.len() / 2].id()).center();
+            for i in items.iter_mut() {
+                *i = from(i.id(), middle);
+            }
+        });
         let mut flat = Flat {
             nodes: Vec::with_capacity(n.div_ceil(leaf * 3)),
             items,
@@ -483,17 +493,25 @@ fn down(mut bits: u32) -> impl Iterator<Item = usize> {
 }
 
 /// `all` and `middles` are what `survey(items)` would say, `leaf` is how many
-/// share a leaf, as a power of two.
+/// share a leaf, as a power of two. `again` rounds things anew, around one of them.
+#[allow(clippy::too_many_arguments)]
 fn split(
     items: &mut [Item],
-    all: Group,
-    middles: Middles,
+    mut all: Group,
+    mut middles: Middles,
     bins: &mut Bins,
     start: u32,
     leaf: u32,
     depth: usize,
+    again: &(dyn Fn(&mut [Item]) + Sync),
 ) -> Tree {
     let n = items.len();
+    // A crowd far from where the rounding was done, such as a ship before a
+    // planet, has lost the digits that tell one of it from the next.
+    if n > 2 && middles.blurred() {
+        again(items);
+        (all, middles) = survey(items);
+    }
     let make_leaf = || Tree::Leaf { start, count: n as u32 };
     if n <= 1 {
         return make_leaf();
@@ -590,14 +608,14 @@ fn split(
     let far = start + mid as u32;
     let kids = if n > TOGETHER && spectra::host::workers(0) > 1 {
         let (l, r) = spectra::host::both(
-            || split(l, la, lm, &mut no_bins(), start, leaf, depth + 1),
-            || split(r, ra, rm, &mut no_bins(), far, leaf, depth + 1),
+            || split(l, la, lm, &mut no_bins(), start, leaf, depth + 1, again),
+            || split(r, ra, rm, &mut no_bins(), far, leaf, depth + 1, again),
         );
         [l, r]
     } else {
         [
-            split(l, la, lm, bins, start, leaf, depth + 1),
-            split(r, ra, rm, bins, far, leaf, depth + 1),
+            split(l, la, lm, bins, start, leaf, depth + 1, again),
+            split(r, ra, rm, bins, far, leaf, depth + 1, again),
         ]
     };
     Tree::Split { half_area: area, kids: Box::new(kids) }
@@ -629,7 +647,12 @@ impl<B: Fn(u32) -> Aabb> Flat<'_, B> {
             else {
                 break;
             };
-            let Tree::Split { kids, .. } = open[widest] else { break };
+            let Tree::Split { kids, half_area } = open[widest] else { break };
+            // What is tiny beside this node gets one of its own, whose boxes
+            // are kept from its own centre: here they would all be padded alike.
+            if *half_area < 1e-9 * tree.size() {
+                break;
+            }
             open.swap_remove(widest);
             open.extend(kids.iter());
         }
@@ -672,5 +695,68 @@ fn below(v: f64) -> f32 {
         f.next_down()
     } else {
         f
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use spectra::{vec3, Rng};
+
+    /// Boxes met by rays through a crowd of small ones, with something else far away.
+    fn met(far: &[Aabb], first: bool) -> usize {
+        let mut rng = Rng::new(1, 2, 3, 4);
+        let mut near: Vec<Aabb> = (0..20_000)
+            .map(|_| {
+                let p = vec3(rng.f64(), rng.f64(), rng.f64()) * 0.3;
+                Aabb { min: p, max: p + vec3(0.001, 0.001, 0.001) }
+            })
+            .collect();
+        if first {
+            near.splice(0..0, far.iter().copied());
+        } else {
+            near.extend(far);
+        }
+        let tree =
+            Bvh::build(near.len(), |i| near[i as usize], 8, |_| false, |i| i.next().unwrap_or(0));
+        let mut count = 0;
+        for _ in 0..2_000 {
+            let (a, b) =
+                (vec3(rng.f64(), rng.f64(), -0.1) * 0.3, vec3(rng.f64(), rng.f64(), 1.1) * 0.3);
+            tree.walk(
+                &Ray { origin: a, dir: (b - a).normalized(), t_max: 5.0, time: 0.0 },
+                |_, t| {
+                    count += 1;
+                    Some(t)
+                },
+            );
+        }
+        count
+    }
+    #[test]
+    fn what_is_far_away_costs_what_is_near_nothing() {
+        let alone = met(&[], false);
+        let one = |x: f64, size: f64| Aabb {
+            min: vec3(x, -size, -size),
+            max: vec3(x + 0.1 * size, size, size),
+        };
+        let planet = [one(2e6, 6e6)];
+        // A planet of many pieces, so that things may be rounded around one of those.
+        let pieces: Vec<Aabb> = (0..60_000)
+            .map(|i| {
+                let p = vec3(2e6, (i % 245) as f64 * 2e4 - 2.4e6, (i / 245) as f64 * 2e4 - 2.4e6);
+                Aabb { min: p, max: p + vec3(2e4, 2e4, 2e4) }
+            })
+            .collect();
+        for (name, far) in [("one piece", &planet[..]), ("many", &pieces)] {
+            for first in [false, true] {
+                let with = met(far, first);
+                println!("{name}: {alone} alone, {with} with it");
+                assert!(
+                    (with as f64) < 1.1 * alone as f64,
+                    "{name}: {with} boxes met, {alone} without it"
+                );
+            }
+        }
     }
 }

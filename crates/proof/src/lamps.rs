@@ -4,6 +4,7 @@
 //! choose. The others stand there unlit and black, so they still throw their shadows.
 #![cfg(feature = "render")]
 use crate::{
+    par,
     report::Check,
     routes::{rendered, stage, verdicts},
     stats::z_p,
@@ -163,11 +164,18 @@ pub fn answer(of: &Room, samples: u32, runs: u32, light: f64) -> Runs {
 /// density is what `light_pdf` says, and lamps come up as often as their chance.
 /// The default engine has its own copy of this choice, which the pictures below check.
 pub fn picks(subject: &str, of: &Room) -> Vec<Check> {
-    picks_by(subject, of, &|w, o, p, d, t| w.light_pdf(o, p, d, t))
+    picks_by(subject, of, &|w, o, p, d, t| w.light_pdf(o, p, d, t), &|_, pdf| pdf)
 }
 
 pub type Density<'a> = &'a dyn Fn(&World, u32, Vec3, Vec3, f64) -> f64;
-pub fn picks_by(subject: &str, of: &Room, density: Density) -> Vec<Check> {
+/// `density` stands in for `light_pdf`, and `said` changes the density that a lamp's samples
+/// come with, to plant faults.
+pub fn picks_by(
+    subject: &str,
+    of: &Room,
+    density: Density,
+    said: &dyn Fn(u32, f64) -> f64,
+) -> Vec<Check> {
     let s = stage(&scene(of, None));
     let world = s.world(0);
     let shape = |o: u32| -> &dyn Shape { &*world.objects[o as usize].shape };
@@ -176,6 +184,8 @@ pub fn picks_by(subject: &str, of: &Room, density: Density) -> Vec<Check> {
     let mut rng = Rng::new(77, 0, 0, 0);
     const DRAWS: u32 = 20_000;
     let mut beside = Vec3::default();
+    // Where each lamp comes up most, for those that come up too rarely to be counted on the way.
+    let mut best: Vec<(u32, f64, Hit)> = vec![];
     for k in 0..48 + 2 * world.lights().len() {
         let time = rng.f64();
         // Close to the floor, or anywhere above it.
@@ -198,6 +208,7 @@ pub fn picks_by(subject: &str, of: &Room, density: Density) -> Vec<Check> {
             }
             None => p,
         };
+        let of_here = k.checked_sub(48).map(|i| world.lights()[i / 2].object);
         let up = Vec3 { x: 0.0, y: 0.0, z: 1.0 };
         let at = Hit { t: 1.0, p, ng: up, ns: up, uv: [0.0; 2], time };
         // Each lamp's chance, from a direction towards it.
@@ -224,7 +235,7 @@ pub fn picks_by(subject: &str, of: &Room, density: Density) -> Vec<Check> {
             if let Some((g, _)) = world.sample_light(&at, time, &l, &mut rng) {
                 count[g.object as usize] += 1;
                 let want = density(&world, g.object, p, g.dir, time);
-                apart = apart.max((g.pdf / want - 1.0).abs());
+                apart = apart.max((said(g.object, g.pdf) / want - 1.0).abs());
             }
         }
         for &&(o, c) in &seen {
@@ -249,6 +260,31 @@ pub fn picks_by(subject: &str, of: &Room, density: Density) -> Vec<Check> {
                 none += 1;
                 continue;
             }
+            // The lamp right here must come up, however rarely it's picked, or nothing above looked at its samples.
+            if of_here == Some(o) && count[o as usize] == 0 {
+                let most = (40.0 * 64.0 / (c * lit as f64)).min(2e7) as u64;
+                let got = (0..most).find_map(|i| {
+                    let l = Wavelengths::sample((i % DRAWS as u64) as f64 / DRAWS as f64);
+                    world
+                        .sample_light(&at, time, &l, &mut rng)
+                        .map(|g| g.0)
+                        .filter(|g| g.object == o)
+                });
+                match got {
+                    Some(g) => {
+                        apart = apart
+                            .max((said(o, g.pdf) / density(&world, o, p, g.dir, time) - 1.0).abs())
+                    }
+                    None => none += 1,
+                }
+            }
+            if lit == 64 {
+                match best.iter_mut().find(|b| b.0 == o) {
+                    Some(b) if b.1 >= c => {}
+                    Some(b) => *b = (o, c, at.clone()),
+                    None => best.push((o, c, at.clone())),
+                }
+            }
             // Those that always show light must come up as often as they say.
             let (n, want) = (DRAWS as f64, DRAWS as f64 * c);
             if lit == 64 && want > 25.0 && c < 0.999 {
@@ -260,6 +296,41 @@ pub fn picks_by(subject: &str, of: &Room, density: Density) -> Vec<Check> {
             }
         }
     }
+    let mut counted = 0u32;
+    for (o, c, at) in &best {
+        // Up to a million draws, until 200 should have come up.
+        const PART: usize = 10_000;
+        let parts = if DRAWS as f64 * c > 25.0 {
+            0
+        } else {
+            (200.0 / c / PART as f64).ceil().min(100.0) as usize
+        };
+        let n = (parts * PART) as f64;
+        if n * c <= 25.0 {
+            counted += (parts == 0) as u32;
+            continue;
+        }
+        let got: u32 = par::map(parts, |k| {
+            let mut rng = Rng::new(78, *o, k as u64, 0);
+            (0..PART)
+                .filter(|i| {
+                    world
+                        .sample_light(
+                            at,
+                            at.time,
+                            &Wavelengths::sample((*i as f64 + 0.5) / PART as f64),
+                            &mut rng,
+                        )
+                        .is_some_and(|g| g.0.object == *o)
+                })
+                .count() as u32
+        })
+        .iter()
+        .sum();
+        let z = (got as f64 - n * c) / (n * c * (1.0 - c)).sqrt();
+        (often.0, often.1, counted) = (often.0.max(z.abs()), often.1 + 1, counted + 1);
+    }
+    let lamps = of.lamps;
     let of = format!("{} lamps, {}", of.lamps, of.what);
     vec![
         Check::err(
@@ -290,7 +361,10 @@ pub fn picks_by(subject: &str, of: &Room, density: Density) -> Vec<Check> {
             subject,
             format!("chances of {of}, as often as they say"),
             (z_p(often.0) * often.1 as f64).min(1.0),
-            format!("{:.1} standard errors at worst in {} counts", often.0, often.1),
+            format!(
+                "{:.1} standard errors at worst in {} counts, of {counted} of {lamps} lamps",
+                often.0, often.1
+            ),
         ),
     ]
 }

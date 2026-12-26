@@ -527,6 +527,16 @@ pub trait Material: Send + Sync {
     fn squeeze(&self, _l: &Wavelengths) -> Spectrum {
         Spectrum::ONE
     }
+    /// What fills the solid behind this surface.
+    fn fills(&self) -> Option<&dyn Medium> {
+        None
+    }
+    /// The surface itself does nothing to light, and only shows where what it
+    /// `fills` begins: loose grains, smoke, fog. A ray goes straight on. The
+    /// shape has to be closed, or endless as a plane, and not cross itself.
+    fn open(&self) -> bool {
+        false
+    }
     /// What `eval` gives over the cosine, for an opaque surface where that is the
     /// same in all directions. Saves asking for each of many.
     fn even(&self, _hit: &Hit, _l: &Wavelengths) -> Option<Spectrum> {
@@ -535,6 +545,80 @@ pub trait Material: Send + Sync {
     /// The material itself, for a tracer with vector versions of some kinds.
     fn as_any(&self) -> Option<&dyn std::any::Any> {
         None
+    }
+}
+
+/// What fills a solid or a place, so that light is turned or lost on its way.
+/// Per metre, by wavelength, for unpolarised light.
+pub trait Medium: Send + Sync {
+    /// What is at one place.
+    fn at(&self, p: Vec3, time: f64, l: &Wavelengths) -> Stuff;
+    /// `Some` where that is the same everywhere: distances then come from a closed form.
+    fn even(&self, _l: &Wavelengths) -> Option<Stuff> {
+        None
+    }
+    /// No less than `scatter + absorb`, by wavelength, from the start of the ray to
+    /// the distance given with it, which is more than nothing. Asked again from
+    /// there, so a grid can answer cell by cell. Above zero wherever there is
+    /// `glow`, since that is only met where a ray stops.
+    fn most(&self, ray: &Ray, l: &Wavelengths) -> (Spectrum, f64);
+    /// What a ray meets up to `to`, added up: how much light no longer goes straight
+    /// on, by wavelength, so that e to the minus that is left. Exact, or `None`
+    /// where it is not known that well, or where something glows. Saves looking at
+    /// places here and there, and all the noise of that.
+    fn along(&self, _ray: &Ray, _to: f64, _l: &Wavelengths) -> Option<Spectrum> {
+        None
+    }
+    /// How far a ray gets until that comes to `sum`, taking so much of each
+    /// wavelength as `of` says, and `more` per metre on top. `None` if it doesn't
+    /// before `to`. Only asked where `along` knows.
+    fn reach(
+        &self,
+        _ray: &Ray,
+        _to: f64,
+        _of: Spectrum,
+        _more: f64,
+        _sum: f64,
+        _l: &Wavelengths,
+    ) -> Option<f64> {
+        None
+    }
+    /// How light turns: (per steradian, density of `turn`). `wo` and `wi` point
+    /// away, as in `Material`, so straight on is `wi == -wo`. Integrates to 1
+    /// over `wi` at each wavelength.
+    fn turned(&self, p: Vec3, wo: Vec3, wi: Vec3, l: &Wavelengths) -> (Spectrum, f64);
+    /// Never a delta lobe and never `dispersive`: the density is the same for all
+    /// wavelengths, and what differs between them goes into `weight`.
+    fn turn(&self, p: Vec3, wo: Vec3, l: &Wavelengths, rng: &mut Rng) -> Scatter;
+    /// The medium itself, for vector and GPU versions of some kinds.
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        None
+    }
+}
+/// How much light is turned and lost per metre, and `glow`, what is given off:
+/// radiance per metre.
+#[derive(Clone, Copy, Debug)]
+pub struct Stuff {
+    pub scatter: Spectrum,
+    pub absorb: Spectrum,
+    pub glow: Spectrum,
+}
+impl Stuff {
+    pub const NOTHING: Stuff =
+        Stuff { scatter: Spectrum::ZERO, absorb: Spectrum::ZERO, glow: Spectrum::ZERO };
+    /// What no longer goes straight on.
+    pub fn taken(&self) -> Spectrum {
+        self.scatter + self.absorb
+    }
+}
+impl Add for Stuff {
+    type Output = Stuff;
+    fn add(self, o: Stuff) -> Stuff {
+        Stuff {
+            scatter: self.scatter + o.scatter,
+            absorb: self.absorb + o.absorb,
+            glow: self.glow + o.glow,
+        }
     }
 }
 

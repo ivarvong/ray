@@ -1,6 +1,5 @@
 //! What the tree and the canyon share: dice, noise, and meshes written as OBJ.
-#![allow(dead_code)]
-use spectra::{vec3, Vec3};
+use crate::vector::{vec3, Vec3};
 use std::f64::consts::TAU;
 use std::io::Write;
 
@@ -92,9 +91,6 @@ impl Frame {
         };
         Frame { side, up: along.cross(side), along }
     }
-    pub fn at(&self, x: f64, y: f64, z: f64) -> Vec3 {
-        self.side * x + self.up * y + self.along * z
-    }
 }
 pub fn turned(v: Vec3, axis: Vec3, angle: f64) -> Vec3 {
     let (s, c) = angle.sin_cos();
@@ -135,24 +131,6 @@ impl Mesh {
         m.p = at;
         m
     }
-    /// Its triangles in two meshes: those all of whose places are marked more than
-    /// half come second.
-    pub fn split(&self, mark: &[f64]) -> [Mesh; 2] {
-        let mut to = [vec![u32::MAX; self.p.len()], vec![u32::MAX; self.p.len()]];
-        let mut two = [Mesh::default(), Mesh::default()];
-        for t in &self.t {
-            let k = t.iter().all(|i| mark[*i as usize] > 0.5) as usize;
-            let new = t.map(|i| {
-                let i = i as usize;
-                if to[k][i] == u32::MAX {
-                    to[k][i] = two[k].point(self.p[i], self.n[i]);
-                }
-                to[k][i]
-            });
-            two[k].t.push(new);
-        }
-        two
-    }
     pub fn save(&self, path: &std::path::Path) -> std::io::Result<()> {
         let mut f = std::io::BufWriter::with_capacity(1 << 20, std::fs::File::create(path)?);
         for p in &self.p {
@@ -171,4 +149,24 @@ impl Mesh {
         }
         f.flush()
     }
+}
+/// Writes a mesh from two raw files: places, normals and uv in 8 numbers of 32 bits, and corners.
+pub fn obj(
+    places: &std::path::Path,
+    corners: &std::path::Path,
+    to: &std::path::Path,
+) -> std::io::Result<()> {
+    let (v, t) = (std::fs::read(places)?, std::fs::read(corners)?);
+    let four = |b: &[u8]| [b[0], b[1], b[2], b[3]];
+    let mut f = std::io::BufWriter::with_capacity(1 << 22, std::fs::File::create(to)?);
+    for v in v.chunks_exact(32) {
+        let [x, y, z, a, b, c, s, t] =
+            std::array::from_fn(|i| f32::from_le_bytes(four(&v[4 * i..])));
+        writeln!(f, "v {x:.3} {y:.3} {z:.3}\nvn {a:.4} {b:.4} {c:.4}\nvt {s:.3} {t:.3}")?;
+    }
+    for t in t.chunks_exact(12) {
+        let [a, b, c] = std::array::from_fn(|i| u32::from_le_bytes(four(&t[4 * i..])) + 1);
+        writeln!(f, "f {a}/{a}/{a} {b}/{b}/{b} {c}/{c}/{c}")?;
+    }
+    f.flush()
 }

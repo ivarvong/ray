@@ -28,8 +28,7 @@ fn short(v: f64) -> Json {
 const ROUTES: usize = 12;
 
 pub fn explain(stage: &Stage, s: &Settings, x: usize, y: usize) -> Json {
-    let mut world = stage.world(s.frame);
-    world.learn(&stage.camera(s.frame));
+    let world = stage.world(s.frame);
     let e = trace::explain(&world, &stage.camera(s.frame), s, x, y);
     let name = |i: u32| stage.scene.objects.get(i as usize).map_or("?".into(), |o| o.name.clone());
     // The picture holds radiance; people read luminance.
@@ -40,6 +39,7 @@ pub fn explain(stage: &Stage, s: &Settings, x: usize, y: usize) -> Json {
             Bounce::Refract => format!("through {}", name(b.object)),
             Bounce::Mirror => format!("mirrored by {}", name(b.object)),
             Bounce::Reflect => format!("off {}", name(b.object)),
+            Bounce::Turn => format!("turned in {}", name(b.object)),
         });
         let end = match r.source {
             Source::Sky => "sky".into(),

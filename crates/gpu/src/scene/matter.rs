@@ -304,6 +304,12 @@ pub fn rows(
                     set(mat::ABSORBS, tables.add(curve(a)));
                 }
             }
+            s::Material::Fog(_) => {
+                return Err("fog, which the fast engine does not know yet".into())
+            }
+            s::Material::Snow(_) | s::Material::Flake(_) => {
+                return Err("snow, which the fast engine does not know yet".into())
+            }
             s::Material::Light(l) => {
                 set(mat::KIND, mat::LIGHT);
                 set(mat::FIRST, tables.add(light(&l.light)));

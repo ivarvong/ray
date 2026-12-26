@@ -58,19 +58,16 @@ fn words(v: Vec3) -> [u32; 3] {
     v.to_array().map(|c| (c as f32).to_bits())
 }
 
-/// In which polished balls to search for lamps, see `shade::glint`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Search {
-    /** where that is worth its time: by the rule of `trace`, and no light is kept where it lands */
-    Worth,
-    /** wherever it can, to test it */
-    All,
-    Never,
-}
+/// Says in which polished balls to search for lamps in a frame, and what each search is worth,
+/// see `shade::glint`: `worth`, `all` or `never`. A function and not a word, so that a program
+/// that never searches doesn't carry the rule, which needs all of `trace` (760 kB of Wasm).
+pub type Search = fn(&Stage, u32) -> Balls;
+/// By the number of their object: how often a search there finds anything. `trace` knows both.
+pub type Balls = BTreeMap<usize, f64>;
 
 /// `base` is where the scene's own files are found.
 pub fn flatten(stage: &Stage, frame: u32, base: &Path) -> Result<Flat, String> {
-    flatten_for(stage, frame, base, Search::Worth)
+    flatten_for(stage, frame, base, worth)
 }
 pub fn flatten_for(stage: &Stage, frame: u32, base: &Path, search: Search) -> Result<Flat, String> {
     let scene = &stage.scene;
@@ -444,11 +441,8 @@ pub fn flatten_for(stage: &Stage, frame: u32, base: &Path, search: Search) -> Re
     // Things light paths are aimed at.
     let mut casters: Vec<u32> = vec![];
     // Only a scene with something polished and a lamp has anything to ask `trace`.
-    let balls = if polished.is_empty() || lamps.is_empty() {
-        BTreeMap::new()
-    } else {
-        balls(stage, frame, search)
-    };
+    let balls =
+        if polished.is_empty() || lamps.is_empty() { Balls::new() } else { search(stage, frame) };
     needs.glints = !balls.is_empty();
     for (k, (object, parts)) in polished.iter().enumerate() {
         let bounds = around(parts);
@@ -529,29 +523,41 @@ pub fn flatten_for(stage: &Stage, frame: u32, base: &Path, search: Search) -> Re
     })
 }
 
-/// The balls to search for lamps in, by the number of their object, and how often that finds
-/// anything. `trace` knows both.
-pub fn balls(stage: &Stage, frame: u32, search: Search) -> BTreeMap<usize, f64> {
-    let is_ball = |o: usize| matches!(stage.scene.objects[o].shape, s::Shape::Sphere(_));
-    // Light kept where it lands does nearly all of the same work: with it, a search made gimbal
-    // 9% slower and no cleaner, and scenes made of little else 5% better to 7% worse.
+/// Where a search is worth its time: by the rule of `trace`, and where no light is kept where
+/// it lands. Kept light does nearly all of the same work: with it, a search made gimbal 9%
+/// slower and no cleaner, and scenes made of little else 5% better to 7% worse.
+pub fn worth(stage: &Stage, frame: u32) -> Balls {
     let kept = stage.scene.film.gather && stage.scene.film.from_lamps() > 0.0;
-    if search == Search::Never
-        || search == Search::Worth && kept
-        || !(0..stage.scene.objects.len()).any(is_ball)
-    {
-        return BTreeMap::new();
+    if kept {
+        return Balls::new();
+    }
+    balls(stage, frame, |world| {
+        trace::weigh::mirrors(world, &stage.camera(frame), &stage.settings(frame))
+    })
+}
+/// Wherever it can, to test it.
+pub fn all(stage: &Stage, frame: u32) -> Balls {
+    balls(stage, frame, |_| None)
+}
+pub fn never(_: &Stage, _: u32) -> Balls {
+    Balls::new()
+}
+
+/// The balls that `trace` searches; `fewer` may leave some of them out.
+fn balls(
+    stage: &Stage,
+    frame: u32,
+    fewer: impl Fn(&trace::World) -> Option<trace::World>,
+) -> Balls {
+    let is_ball = |o: usize| matches!(stage.scene.objects[o].shape, s::Shape::Sphere(_));
+    if !(0..stage.scene.objects.len()).any(is_ball) {
+        return Balls::new();
     }
     let world = stage.world(frame);
     if !world.has_glints() {
-        return BTreeMap::new();
+        return Balls::new();
     }
-    let fewer = if search == Search::Worth {
-        trace::weigh::mirrors(&world, &stage.camera(frame), &stage.settings(frame))
-    } else {
-        None
-    };
-    fewer
+    fewer(&world)
         .as_ref()
         .unwrap_or(&world)
         .mirrors()
@@ -802,6 +808,9 @@ fn place(
             uvs: x.uvs.clone(),
         }),
         s::Shape::Shader(_) => mesh(solid.ok_or("a checked scene has made its shapes")?.clone()),
+        s::Shape::Ground(_) => {
+            return Err("displaced ground, which the fast engine does not know yet".into())
+        }
         s::Shape::Obj(file) => mesh(geometry::read_obj(
             &std::fs::read_to_string(base.join(file)).map_err(|e| e.to_string())?,
         )?),

@@ -1,5 +1,5 @@
-//! Hundreds of lamps, most of them hidden from any one place: learning which can
-//! be seen leaves the light as it was, and less noise.
+//! Hundreds of lamps, most of them hidden from any one place: knowing where their
+//! rays end (`trace::reach`) leaves the light as it was, and less noise.
 
 use look::material::Diffuse;
 use spectra::*;
@@ -56,19 +56,18 @@ fn lanes(town: bool) -> World {
 }
 
 #[test]
-fn what_is_learned_changes_noise_and_not_light() {
-    learns(lanes(false));
+fn where_rays_end_changes_noise_and_not_light() {
+    helps(lanes(false));
 }
 #[test]
 fn a_town_on_the_horizon_does_not_spoil_it() {
-    learns(lanes(true));
+    helps(lanes(true));
 }
 
-fn learns(plain: World) {
+fn helps(with: World) {
     let cam =
         Pinhole::look_at(vec3(0.3, 1.5, 6.0), vec3(0.0, 1.9, 0.0), vec3(0.0, 1.0, 0.0), 40.0, 1.5);
-    let mut learned = plain.clone();
-    learned.learn(&cam);
+    let plain = with.clone().without_reach();
     // Mean over runs, its error, and how far runs differ pixel by pixel.
     let look = |w: &World, tracer: Option<Arc<dyn trace::render::Tracer>>| {
         const RUNS: usize = 12;
@@ -102,7 +101,7 @@ fn learns(plain: World) {
     for tracer in
         [None, Some(Arc::new(stream::Stream::default()) as Arc<dyn trace::render::Tracer>)]
     {
-        let ((a, ea, na), (b, eb, nb)) = (look(&plain, tracer.clone()), look(&learned, tracer));
+        let ((a, ea, na), (b, eb, nb)) = (look(&plain, tracer.clone()), look(&with, tracer));
         let off = (a - b).abs() / ea.hypot(eb);
         assert!(off < 4.0, "{a} without and {b} with: {off:.1} standard errors apart");
         assert!(nb < 0.5 * na, "noise {na} without and {nb} with");

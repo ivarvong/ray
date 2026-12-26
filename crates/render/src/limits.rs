@@ -16,7 +16,7 @@ pub struct Limits {
     pub keys: usize,
     /// triangles in all meshes together, however they were described
     pub triangles: usize,
-    /// pixels in all pictures together; each takes about 10 bytes once it is ready
+    /// pixels in all pictures and heights in all maps together; each takes about 10 bytes once it is ready
     pub texels: usize,
     /// Work to get materials and lenses ready, in twentieths of a second: a rough
     /// coat takes 1, rough glass 10, a view through the double gauss 5,
@@ -37,6 +37,8 @@ pub struct Limits {
     pub operations: u64,
     /// operations that finding the surface of one shape may take
     pub sculpting: u64,
+    /// Ground and fog. How many steps they take for one ray has no bound yet.
+    pub endless: bool,
 }
 
 impl Limits {
@@ -61,6 +63,7 @@ impl Limits {
         turns: [4096, 1_000_000],
         operations: u64::MAX,
         sculpting: 2_000_000_000_000,
+        endless: true,
     };
     /// For scenes that anyone may send. What fits a sandbox of 128 MB, with
     /// room for the work: a triangle takes about 200 bytes once it is ready.
@@ -84,6 +87,7 @@ impl Limits {
         turns: [256, 4096],
         operations: 250_000,
         sculpting: 4_000_000_000,
+        endless: false,
     };
 }
 

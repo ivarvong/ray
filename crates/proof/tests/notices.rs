@@ -381,14 +381,19 @@ fn dimmest() -> u32 {
 }
 fn picks(change: impl Fn(f64) -> f64) -> Vec<Check> {
     let dim = dimmest();
-    proof::lamps::picks_by("", &proof::lamps::ROOMS[0], &|w, o, p, d, t| {
-        let v = w.light_pdf(o, p, d, t);
-        if o == dim {
-            change(v)
-        } else {
-            v
-        }
-    })
+    proof::lamps::picks_by(
+        "",
+        &proof::lamps::ROOMS[0],
+        &|w, o, p, d, t| {
+            let v = w.light_pdf(o, p, d, t);
+            if o == dim {
+                change(v)
+            } else {
+                v
+            }
+        },
+        &|_, pdf| pdf,
+    )
 }
 #[test]
 fn a_dim_lamp_that_is_never_picked() {
@@ -397,6 +402,20 @@ fn a_dim_lamp_that_is_never_picked() {
 #[test]
 fn a_dim_lamp_picked_more_often_than_said() {
     assert!(!caught(&picks(|v| v * 0.98)).is_empty());
+}
+/// Every sample and `light_pdf` agree on how likely a lamp is, and both are wrong: only counting shows it.
+/// It comes up in 1.6 of 10,000 picks where it does most, so a short count would not reach it.
+#[test]
+fn a_dim_lamp_that_comes_up_twice_as_often_as_all_say() {
+    let half = |o: u32, v: f64| if o == 36 { 0.5 * v } else { v };
+    let c = proof::lamps::picks_by(
+        "",
+        &proof::lamps::ROOMS[0],
+        &|w, o, p, d, t| half(o, w.light_pdf(o, p, d, t)),
+        &half,
+    );
+    let bad = caught(&c);
+    assert!(bad.len() == 1 && bad[0].contains("as often as they say"), "{}", c[3].note);
 }
 #[test]
 fn lamps_picked_as_they_say() {

@@ -524,3 +524,57 @@ fn round_rods_keep_their_shading() {
     );
     assert!(with < 0.6 * without, "{with} {without}");
 }
+
+/// A small lamp before a wall with noise: no square around it.
+#[test]
+fn a_lamp_draws_no_square() {
+    let lamp = |i: usize| (63..65).contains(&(i % W)) && (47..49).contains(&(i / W));
+    let t: Vec<[f32; 3]> = (0..W * H).map(|i| [if lamp(i) { 5000.0 } else { 0.5 }; 3]).collect();
+    let mut f = noisy(&t, 0, 0.5);
+    for i in (0..W * H).filter(|&i| lamp(i)) {
+        (f.xyz[i], f.variance_y[i]) = (t[i], 1e-3);
+    }
+    let guides = Guides {
+        albedo: vec![[0.5; 3]; W * H],
+        normal: vec![[0.0, 0.0, 1.0]; W * H],
+        depth: vec![1.0; W * H],
+        rare: vec![],
+    };
+    let clean = denoise(&[Shot { frame: &f, guides: Some(&guides) }], 0, &Settings::default());
+    // Pixels whose 9x9 has the lamp in it, but whose own patch has not.
+    let error = |from: i32, to: i32| {
+        let far =
+            |i: usize| ((i % W) as i32 * 2 - 127).abs().max(((i / W) as i32 * 2 - 95).abs()) / 2;
+        let at: Vec<usize> = (0..W * H).filter(|&i| (from..=to).contains(&far(i))).collect();
+        (at.iter().map(|&i| f64::from(clean.xyz[i][1] - 0.5).powi(2)).sum::<f64>()
+            / at.len() as f64)
+            .sqrt()
+    };
+    let (near, beyond) = (error(3, 4), error(8, 16));
+    println!("error beside the lamp {near:.4}, further off {beyond:.4}");
+    assert!(near < 1.6 * beyond, "{near} {beyond}");
+}
+
+/// One stroke of luck on a calm wall: no square around it, however bright.
+#[test]
+fn a_lucky_path_draws_no_square() {
+    let guides = Guides {
+        albedo: vec![[0.5; 3]; W * H],
+        normal: vec![[0.0, 0.0, 1.0]; W * H],
+        depth: vec![1.0; W * H],
+        rare: vec![],
+    };
+    for times in [4.0f32, 8.0, 12.0, 25.0] {
+        let mut f = noisy(&vec![[0.5; 3]; W * H], 0, 0.03);
+        let (at, y) = (48 * W + 64, 0.5 * times);
+        (f.xyz[at], f.variance_y[at]) = ([1.2 * y, y, 0.2 * y], (0.7 * (y - 0.5)).powi(2));
+        let clean = denoise(&[Shot { frame: &f, guides: Some(&guides) }], 0, &Settings::default());
+        let near: Vec<f32> = (0..W * H)
+            .filter(|&i| (i % W).abs_diff(64).max((i / W).abs_diff(48)) <= 3)
+            .map(|i| clean.xyz[i][1] / 0.5 - 1.0)
+            .collect();
+        let most = near.iter().fold(0.0, |a: f32, b| a.max(b.abs()));
+        println!("{times} times as bright: off by up to {most:.3} around it");
+        assert!(most < 0.05, "{times}: {most}");
+    }
+}

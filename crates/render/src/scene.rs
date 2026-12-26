@@ -297,6 +297,8 @@ choice! {
         "mesh" => Mesh(Mesh),
         /// a Wavefront .obj file, path relative to the scene
         "obj" => Obj(String),
+        /// land of any size, from maps, with detail as fine as the camera sees
+        "ground" => Ground(Ground),
         /// anybody's own, from a Wasm file that exports `distance`
         "shader" => Shader(Sculpted),
     }
@@ -316,6 +318,74 @@ record! {
         /// detail is lost. Half as much makes four times the triangles. Left
         /// out, a 256th of the shape
         detail: Option<f64> = None,
+    }
+}
+
+record! {
+    /// Land that faces +z, with x and y in metres from its middle. It is never
+    /// made into triangles: rays meet the heights themselves. Its edges are open.
+    Ground {
+        /// x and y of its corners
+        low: [f64; 2], high: [f64; 2],
+        /// bends it over a ball this many metres in radius, the Moon's 1737400, whose
+        /// middle lies straight below; x and y are then where lines from that
+        /// middle meet the plane z = 0
+        radius: Option<f64> = None,
+        /// heights, coarse maps first; finer ones take over where they lie. The
+        /// first covers everything. Level ground without any
+        maps: Vec<HeightMap> = Vec::new(),
+        rough: Option<Bumps> = None,
+        craters: Option<Pits> = None,
+        /// where detail is finest, in the ground's own metres: where the camera
+        /// stands. It stays there in a clip, so that the ground does too
+        near: Vec3 = vec3(0.0, 0.0, 2.0),
+        /// metres across the smallest bumps and craters
+        least: f64 = 0.002,
+        /// what is smaller than this many times its distance from `near` fades
+        /// out; about one pixel's width at one metre
+        fades: f64 = 0.0007,
+        /// detail made beforehand, on rings of this many heights a side round
+        /// `near`: far quicker, for 6 bytes times its square, a dozen times over. 0 makes all
+        /// of it as rays come by, which takes no room
+        rings: u32 = 1024,
+        /// other bumps and craters of the same kind
+        seed: u32 = 0,
+    }
+}
+record! {
+    HeightMap {
+        /// metres above z = 0, or above the ball, as raw 32-bit floats, little-endian, row by row: x
+        /// grows along a row, y from one row to the next. Path relative to the scene
+        file: String,
+        /// heights in a row
+        across: u32,
+        /// x and y of the first
+        corner: [f64; 2],
+        /// metres from one to the next, both ways
+        step: f64,
+        /// metres over which it takes over from the map below, along its edges; a
+        /// tenth of its side if left out
+        rim: Option<f64> = None,
+    }
+}
+record! {
+    /// Bumps of every size, each half as large as the last.
+    Bumps {
+        /// metres across the largest: those that maps leave out, so about the step of the first map
+        size: f64,
+        /// metres they go from level, typically
+        height: f64,
+        /// how much of the height is left at half the size: 0.5 looks alike at every scale, less is smoother
+        keeps: f64 = 0.5,
+    }
+}
+record! {
+    /// Craters of every size, each size as crowded as the last: old and shallow, mostly.
+    Pits {
+        /// metres from rim to rim of the largest
+        size: f64,
+        /// 0 to 1, where 1 is ground that holds as many as it can
+        crowded: f64 = 0.4,
     }
 }
 
@@ -365,10 +435,56 @@ choice! {
         "plastic" => Plastic(Plastic),
         /// one from the library or a file, as it is or with changes
         "use" => Use(Use),
+        /// deep snow, by what it is made of
+        "snow" => Snow(Snow),
+        /// one crystal of snow, or a few: a sheet without thickness
+        "flake" => Flake(Flake),
+        /// what fills a closed shape without a surface of its own: fog, drifting ice, smoke
+        "fog" => Fog(Fog),
         /// glows by itself
         "light" => Light(Lamp),
         /// anybody's own, from a Wasm file; `shader check FILE` says what is in it
         "shader" => Shader(Shader),
+    }
+}
+
+record! {
+    /// Light goes straight into the shape, and is turned and lost on its way through.
+    /// The shape has to be closed and not cross itself, or be a plane, which is full
+    /// below. Where fogs overlap they add up; glass keeps them out. Pictures with fog
+    /// go without `light_paths`, `gather` and `spread`, and without the fast engine.
+    Fog {
+        /// how much light turns per metre, by wavelength: at 0.1, about a tenth in one metre
+        scatter: Curve,
+        /// how much is lost per metre
+        absorb: Curve = Curve::Flat(0.0),
+        /// how light turns, -1 to 1: 0 evenly all round, 0.8 mostly on, as through drops and ice
+        lean: f64 = 0.0,
+        /// what it gives off by itself, per metre
+        glow: Option<Light> = None,
+        /// how thick it is from place to place, times all of the above; the same everywhere if left out
+        density: Option<Density> = None,
+    }
+}
+choice! {
+    Density {
+        /// numbers from a file
+        "grid" => Grid(Grid),
+        /// a pattern that somebody wrote, as a Wasm file that gives a number from 0 to 1
+        "shader" => Shader(Shader),
+    }
+}
+record! {
+    /// Straight lines between the numbers, and nothing outside of the box.
+    Grid {
+        /// raw 32-bit floats, little-endian, none below 0: x fastest, then y, then z. Path relative to the scene
+        file: String,
+        /// how many along x, y and z, at least 2 of each
+        size: [u32; 3],
+        /// where the first is, in the scene's own metres
+        low: Vec3,
+        /// and the last
+        high: Vec3,
     }
 }
 
@@ -466,6 +582,41 @@ record! {
         index: f64 = 1.5,
         /// of the coat
         roughness: f64 = 0.0,
+    }
+}
+record! {
+    /// Light goes in and comes out again where it went in, so this is for snow at least a
+    /// few centimetres deep, seen from where a centimetre is a pixel or so.
+    Snow {
+        /// kg/m³: 50 to 100 just fallen, 300 blown by wind, 500 old and wet
+        density: f64 = 100.0,
+        /// of the grains, m²/kg: 100 for new stars, 60 a day later, 20 for old round grains. Less is bluer
+        surface: f64 = 60.0,
+        /// kilograms of soot in one of snow: 1e-9 far from people, 1e-7 in a town
+        soot: f64 = 0.0,
+        /// how deep the relief of its grains is, seen from where they are a pixel or so: 0 is
+        /// smooth, 0.02 just fallen, 0.2 a crust
+        grain_mm: f64 = 0.02,
+        /// how much grain and crystals differ from place to place: 0 not at all, 1 a lot
+        uneven: f64 = 0.6,
+        /// small heaps of broken crumbs: 0 none, 1 as many as on day-old snow
+        crumbs: f64 = 1.0,
+        /// patches where the snow has clumped or crusted over: 0 none, 1 as in day-old snow
+        clumps: f64 = 1.0,
+        /// round pellets, as of soft hail
+        pellets: f64 = 0.0,
+        /// part of the surface that is flat faces of ice, each of which flashes when a lamp, it and the eye line up
+        crystals: f64 = 0.9,
+        /// how wide the widest are; most are far smaller
+        crystal_mm: f64 = 2.0,
+        /// how much colour single flashes show: 0 is white
+        flash_color: f64 = 1.6,
+    }
+}
+record! {
+    Flake {
+        /// how sharply its flat face glints: 0.02 clear, 0.2 dull
+        roughness: f64 = 0.06,
     }
 }
 record! {

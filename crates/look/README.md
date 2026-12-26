@@ -55,6 +55,6 @@ Light nearly as pure as one wavelength, from a prism say, keeps its hue and drif
 - Metals are uniform: no brushed grain, no scratches. Pictures colour matte bases, alone or under a coat; not yet roughness, bumps or lamps.
 - Pictures are PNG without transparency or interlacing. A texel close up is a straight-line blend, so a picture smaller than the pixels it fills looks soft.
 - The first textured scene takes about half a second of one core to work out its spectra.
-- Noise removal takes some light from quick pictures: 1.4% of the gem at 64 samples and 480 x 270, 0.75% over a wider set of scenes. `Settings::keep_light` (on for stills, off for frames of a clip) about halves the loss, for 14% more stray pixels. `cargo run --release -p proof -- cleaned` measures it.
+- Noise removal takes some light from quick pictures: 1.5% of the gem at 64 samples and 480 x 270, 0.84% over a wider set of scenes. `Settings::keep_light` (on for stills, off for frames of a clip) about halves the loss, for 14% more stray pixels. `cargo run --release -p proof -- cleaned` measures it.
 - Satin metal that reflects dispersive glass shows faint colour blotches after denoising. More samples shrink them.
 - The denoiser follows sliding motion of whole areas, not rotation or what is seen inside moving glass.

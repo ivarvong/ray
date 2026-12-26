@@ -120,6 +120,14 @@ impl Thing {
 
 impl Tree {
     pub fn new<'a>(shapes: impl Iterator<Item = &'a Arc<dyn Shape>>) -> Tree {
+        Tree::without(shapes, |_| false)
+    }
+
+    /// Rays go through those with the numbers that `open` says.
+    pub fn without<'a>(
+        shapes: impl Iterator<Item = &'a Arc<dyn Shape>>,
+        open: impl Fn(usize) -> bool,
+    ) -> Tree {
         let shapes: Vec<_> = shapes.collect();
         let things: Vec<Thing> = shapes.iter().map(|s| Thing::of(s)).collect();
         // How many things each mesh is.
@@ -134,6 +142,9 @@ impl Tree {
         let (mut pieces, mut alone, mut endless) = (Vec::new(), Vec::new(), Vec::new());
         let mut copied = 0;
         for (object, (thing, shape)) in things.iter().zip(&shapes).enumerate() {
+            if open(object) {
+                continue;
+            }
             let object = object as u32;
             let Some(bounds) = shape.bounds() else {
                 endless.push(object);

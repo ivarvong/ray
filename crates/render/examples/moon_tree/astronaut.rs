@@ -1,472 +1,467 @@
-//! Someone in a white suit who looks up at the tree, and the prints that lead there.
-//! All of it is a few solids, blended, and meshed by surface nets.
-use super::kit::*;
-use spectra::{vec3, Vec3};
-use std::f64::consts::{PI, TAU};
+//! The astronaut: a suit of cloth that settles on a pose, and what is hard on it.
+use crate::kit::*;
+use crate::pose::*;
+use crate::vector::{vec3, Vec3};
+use std::collections::HashMap;
+use std::io::Write;
 use std::path::Path;
 
-/// How tall the figure is. The tree, 1.4 tall, is then one of more than 6 metres.
-pub const HEIGHT: f64 = 0.42;
-/// Where it stands. It faces the tree, at the origin.
-pub const AT: [f64; 2] = [1.36, -0.35];
-/// Below, all is in metres of a suit this tall, x to its right, y ahead, z up.
-const TALL: f64 = 1.90;
-const ONE: f64 = HEIGHT / TALL;
-/// How deep the boots sink.
-const SUNK: f64 = 0.23;
-
-/// Which way it faces: a little off the tree, as one who has just come to a stop.
-fn ahead() -> (f64, f64) {
-    let a = (-AT[1]).atan2(-AT[0]) - 0.10;
-    (a.cos(), a.sin())
+/// A mesh whose places carry two numbers for the picture they take their colour from.
+#[derive(Default, Clone)]
+struct Skin {
+    p: Vec<Vec3>,
+    n: Vec<Vec3>,
+    uv: Vec<[f64; 2]>,
+    t: Vec<[u32; 3]>,
 }
-
-fn cup(a: f64, b: f64, k: f64) -> f64 {
-    let h = (k - (a - b).abs()).max(0.0) / k;
-    a.min(b) - h * h * k * 0.25
-}
-fn cap(a: f64, b: f64, k: f64) -> f64 {
-    -cup(-a, -b, k)
-}
-fn long(p: Vec3) -> f64 {
-    p.length()
-}
-/// A limb from a to b, thick ra and rb: how far off, how far along, 0 to 1.
-fn limb(p: Vec3, a: Vec3, b: Vec3, ra: f64, rb: f64) -> (f64, f64) {
-    let (d, q) = (b - a, p - a);
-    let t = (q.dot(d) / d.dot(d)).clamp(0.0, 1.0);
-    (long(q - d * t) - mix(ra, rb, t), t)
-}
-fn slab(p: Vec3, at: Vec3, half: Vec3, r: f64) -> f64 {
-    let q = p - at;
-    let (x, y, z) = (q.x.abs() - half.x + r, q.y.abs() - half.y + r, q.z.abs() - half.z + r);
-    long(vec3(x.max(0.0), y.max(0.0), z.max(0.0))) + x.max(y).max(z).min(0.0) - r
-}
-/// Turned about x: forward for a > 0.
-fn lean(p: Vec3, at: Vec3, a: f64) -> Vec3 {
-    let (s, c) = a.sin_cos();
-    let q = p - at;
-    at + vec3(q.x, q.y * c - q.z * s, q.y * s + q.z * c)
-}
-
-const NECK: Vec3 = vec3(0.0, -0.01, 1.545);
-const HEAD: Vec3 = vec3(0.0, 0.015, 1.725);
-/// How far back the head is laid.
-const LOOKS_UP: f64 = 0.42;
-
-/// The joints of a side, -1 left or 1 right: hip, knee, ankle, shoulder, elbow, wrist, hand.
-fn joints(s: f64) -> [Vec3; 7] {
-    if s < 0.0 {
-        // The leg it rests on.
-        [
-            vec3(-0.105, 0.0, 0.93),
-            vec3(-0.150, 0.02, 0.51),
-            vec3(-0.165, -0.04, 0.13),
-            vec3(-0.225, -0.01, 1.43),
-            vec3(-0.405, -0.06, 1.17),
-            vec3(-0.435, 0.065, 0.925),
-            vec3(-0.42, 0.11, 0.81),
-        ]
-    } else {
-        [
-            vec3(0.105, 0.0, 0.92),
-            vec3(0.190, 0.085, 0.52),
-            vec3(0.235, 0.03, 0.13),
-            vec3(0.225, -0.01, 1.425),
-            vec3(0.40, -0.085, 1.17),
-            vec3(0.455, 0.035, 0.925),
-            vec3(0.45, 0.08, 0.805),
-        ]
+impl Skin {
+    fn of(m: Mesh) -> Skin {
+        let uv = vec![[0.5, 0.5]; m.p.len()];
+        Skin { p: m.p, n: m.n, uv, t: m.t }
     }
-}
-
-/// Folds of thick cloth round a joint: rings that waver, strongest at `mid`.
-fn folds(p: Vec3, t: f64, mid: f64, wide: f64, rings: f64, k: f64) -> f64 {
-    let much = (-((t - mid) / wide).powi(2)).exp();
-    let bend = 1.1 * noise(p.x * 11.0 + k, p.y * 11.0, p.z * 5.0);
-    let q = (t * rings + bend).fract().abs();
-    // Full between, sharp in the crease.
-    much * ((PI * q).sin().abs().powf(0.6) - 0.6)
-}
-
-fn suit(p: Vec3) -> f64 {
-    let mut d = 1e9f64;
-    for s in [-1.0, 1.0] {
-        let [hip, knee, ankle, shoulder, elbow, wrist, hand] = joints(s);
-        let (a, t) = limb(p, hip, knee, 0.143, 0.122);
-        let a = a
-            - 0.019 * folds(p, t, 0.98, 0.28, 7.0, s)
-            - 0.012 * folds(p, t, 0.05, 0.30, 6.0, s + 4.0);
-        let (b, t) = limb(p, knee, ankle, 0.123, 0.112);
-        let b = b
-            - 0.018 * folds(p, t, 0.05, 0.25, 7.0, s + 9.0)
-            - 0.018 * folds(p, t, 0.92, 0.25, 7.0, s + 2.0);
-        let leg = cup(a, b, 0.05);
-        d = cup(d, leg, if d > 1e8 { 0.001 } else { 0.035 });
-        let (a, t) = limb(p, shoulder, elbow, 0.112, 0.094);
-        let a = a
-            - 0.016 * folds(p, t, 0.97, 0.30, 6.0, s + 21.0)
-            - 0.012 * folds(p, t, 0.15, 0.2, 7.0, s + 24.0);
-        let (b, t) = limb(p, elbow, wrist, 0.095, 0.070);
-        let b = b - 0.016 * folds(p, t, 0.03, 0.30, 6.0, s + 31.0);
-        let arm = cup(a, b, 0.045);
-        // The hand, half closed: palm, fingers, thumb.
-        let (palm, _) = limb(p, wrist, hand, 0.047, 0.050);
-        let (fingers, _) = limb(p, hand, hand + vec3(-0.018 * s, 0.045, -0.075), 0.046, 0.032);
-        let (thumb, _) =
-            limb(p, mix3(wrist, hand, 0.5), hand + vec3(-0.045 * s, 0.05, -0.012), 0.026, 0.020);
-        let glove = cup(cup(palm, fingers, 0.03), thumb, 0.022);
-        let arm = cup(arm, glove, 0.012);
-        ARM.with(|a| a.set(a.get().min(arm)));
+    fn add(&mut self, o: Skin) {
+        let k = self.p.len() as u32;
+        self.p.extend(o.p);
+        self.n.extend(o.n);
+        self.uv.extend(o.uv);
+        self.t.extend(o.t.iter().map(|t| t.map(|i| i + k)));
     }
-    let arms = ARM.with(|a| a.replace(1e9));
-    // Trunk: hips, waist and the hard shell above it.
-    let hips = slab(p, vec3(0.0, 0.0, 0.985), vec3(0.205, 0.15, 0.135), 0.11);
-    let waist = slab(p, vec3(0.0, 0.0, 1.10), vec3(0.185, 0.14, 0.10), 0.10);
-    let round = p.y.atan2(p.x) / TAU;
-    let waist = waist - 0.018 * folds(p, (p.z - 1.0) / 0.2, 0.5, 0.45, 5.0, round.floor() + 3.0);
-    let shell = slab(p, vec3(0.0, 0.0, 1.335), vec3(0.235, 0.165, 0.20), 0.125);
-    d = cup(d, hips, 0.07);
-    d = cup(d, waist, 0.05);
-    d = cup(d, shell, 0.04);
-    d = cup(d, arms, 0.03);
-    // Slack cloth all over: soft bulges, and creases sharper than they are.
-    let q = p + vec3(0.03, 0.03, 0.02) * noise(p.x * 6.0, p.y * 6.0, p.z * 6.0);
-    let crease = |f: f64, k: f64| {
-        (1.0 - 2.2 * noise(q.x * f + k, q.y * f, q.z * f * 1.7).abs()).max(0.0).powi(2)
-    };
-    d - 0.007 * rough(p.x * 9.0, p.y * 9.0, p.z * 6.0, 2)
-        + 0.0075 * crease(7.0, 3.0)
-        + 0.0040 * crease(15.0, 8.0)
-}
-thread_local! { static ARM: std::cell::Cell<f64> = const { std::cell::Cell::new(1e9) }; }
-fn mix3(a: Vec3, b: Vec3, t: f64) -> Vec3 {
-    a * (1.0 - t) + b * t
-}
-
-fn boots(p: Vec3) -> f64 {
-    let mut d = 1e9f64;
-    for (s, turn) in [(-1.0, 0.10), (1.0, -0.22f64)] {
-        let ankle = joints(s)[2];
-        let (sn, c) = turn.sin_cos();
-        let q = p - vec3(ankle.x, ankle.y, 0.0);
-        let q = vec3(q.x * c + q.y * sn, q.y * c - q.x * sn, q.z);
-        let foot = slab(q, vec3(0.0, 0.05, 0.08), vec3(0.088, 0.19, 0.08), 0.065);
-        let (shaft, _) = limb(q, vec3(0.0, 0.0, 0.09), vec3(0.0, 0.0, 0.235), 0.108, 0.121);
-        d = d.min(cup(foot, cap(shaft, q.z - 0.255, 0.02), 0.05));
+    /// Only triangles all of whose places are marked, and the places they use.
+    fn only(&self, keep: impl Fn(&[usize; 3]) -> bool) -> Skin {
+        let mut to = vec![u32::MAX; self.p.len()];
+        let mut s = Skin::default();
+        for t in &self.t {
+            let q = t.map(|i| i as usize);
+            if !keep(&q) {
+                continue;
+            }
+            s.t.push(q.map(|i| {
+                if to[i] == u32::MAX {
+                    to[i] = s.p.len() as u32;
+                    s.p.push(self.p[i]);
+                    s.n.push(self.n[i]);
+                    s.uv.push(self.uv[i]);
+                }
+                to[i]
+            }));
+        }
+        s
     }
-    d
-}
-/// Rings on the arm joints, the neck and the waist, of metal and hard plastic.
-fn rings(p: Vec3) -> f64 {
-    let ring = |c: Vec3, way: Vec3, r: f64, high: f64, thick: f64| {
-        let q = p - c;
-        let h = q.dot(way);
-        let out = long(q - way * h) - r;
-        let (a, b) = (out.abs() - thick + 0.005, h.abs() - high + 0.005);
-        a.max(b).min(0.0) + a.max(0.0).hypot(b.max(0.0)) - 0.005
-    };
-    let mut d = ring(NECK, vec3(0.0, -0.10, 0.995), 0.148, 0.020, 0.016);
-    for s in [-1.0, 1.0] {
-        let j = joints(s);
-        d = d.min(ring(mix3(j[4], j[5], 0.96), (j[5] - j[4]).normalized(), 0.066, 0.014, 0.010));
-    }
-    d
-}
-/// Two gray and one red band, worn where they can be told apart from far off.
-fn bands(p: Vec3) -> f64 {
-    let j = joints(1.0);
-    let mut d = 1e9f64;
-    for s in [-1.0, 1.0] {
-        let j = joints(s);
-        let (a, t) = limb(p, j[3], j[4], 0.112, 0.094);
-        let l = long(j[4] - j[3]);
-        d = d.min(cap(a - 0.0095, ((t - 0.52) * l).abs() - 0.017, 0.008));
-    }
-    let (a, t) = limb(p, j[0], j[1], 0.143, 0.122);
-    d.min(cap(a - 0.0095, ((t - 0.55) * long(j[1] - j[0])).abs() - 0.017, 0.008))
-}
-fn helmet(p: Vec3) -> f64 {
-    let q = lean(p, HEAD, -LOOKS_UP);
-    let e = q - HEAD;
-    // Longer to the back than wide.
-    let ball = (long(vec3(e.x / 0.158, (e.y + 0.008) / 0.176, e.z / 0.172)) - 1.0) * 0.155;
-    // Its shade over the brow and the sides of the visor.
-    let brim =
-        (long(vec3(e.x / 0.172, (e.y + 0.012) / 0.182, (e.z - 0.012) / 0.182)) - 1.0) * 0.165;
-    let brim = cap(brim, e.y - 0.075 - 0.10 * e.z, 0.012);
-    let brim = cap(brim, -e.z - 0.02 - 0.5 * (e.y + 0.05).max(0.0), 0.012);
-    let front = 0.055 - e.y;
-    cup(cap(ball, -front, 0.008), brim, 0.012)
-}
-fn visor(p: Vec3) -> f64 {
-    let q = lean(p, HEAD, -LOOKS_UP);
-    let e = q - HEAD;
-    (long(vec3(e.x / 0.150, (e.y + 0.002) / 0.178, e.z / 0.155)) - 1.0) * 0.15
-}
-/// The pack on its back: air, water, cold.
-fn pack(p: Vec3) -> f64 {
-    let c = vec3(0.0, -0.275, 1.265);
-    // Narrower at the bottom.
-    let q = vec3(p.x / mix(0.88, 1.0, ease(0.92, 1.25, p.z)), p.y, p.z);
-    let main = slab(q, c, vec3(0.205, 0.125, 0.325), 0.055);
-    let top = slab(q, vec3(0.0, -0.262, 1.575), vec3(0.165, 0.10, 0.075), 0.05);
-    let mut d = cup(main, top, 0.025);
-    // Seams: a lid on the back, and one across.
-    let back = slab(q, vec3(0.0, -0.40, 1.27), vec3(0.150, 0.02, 0.225), 0.018);
-    d = cup(d, back - 0.004, 0.010);
-    let seam = (q.z - 1.500).abs() - 0.0045;
-    d = d.max(-(seam.max(-d - 0.012)));
-    // Slack in its cover.
-    d - 0.0045 * rough(p.x * 13.0, p.y * 13.0, p.z * 11.0, 3)
-        + 0.003 * (1.0 - 2.2 * noise(p.x * 9.0, p.y * 9.0, p.z * 15.0).abs()).max(0.0).powi(2)
-}
-/// Small hard things on the pack: a rail to lift it by, feet, two hoses, a lamp.
-fn fittings(p: Vec3) -> f64 {
-    let mut d = 1e9f64;
-    for s in [-1.0, 1.0] {
-        d = d.min(
-            limb(p, vec3(0.085 * s, -0.27, 1.63), vec3(0.085 * s, -0.27, 1.695), 0.010, 0.010).0,
-        );
-        // Hoses from its side to the chest.
-        let at = |t: f64| {
-            vec3(s * (0.195 + 0.055 * (PI * t).sin()), mix(-0.20, 0.14, t), 1.14 + 0.075 * t)
-        };
-        for i in 0..9 {
-            d = d.min(limb(p, at(i as f64 / 9.0), at((i + 1) as f64 / 9.0), 0.016, 0.016).0);
+    fn face(&mut self) {
+        self.n = vec![vec3(0.0, 0.0, 0.0); self.p.len()];
+        for t in &self.t {
+            let [a, b, c] = t.map(|i| i as usize);
+            let k = (self.p[b] - self.p[a]).cross(self.p[c] - self.p[a]);
+            for i in [a, b, c] {
+                self.n[i] = self.n[i] + k;
+            }
+        }
+        for n in &mut self.n {
+            *n = n.normalized();
         }
     }
-    d = d.min(limb(p, vec3(-0.085, -0.27, 1.695), vec3(0.085, -0.27, 1.695), 0.010, 0.010).0);
-    d.min(slab(p, vec3(0.0, -0.418, 1.10), vec3(0.055, 0.016, 0.028), 0.008))
+    fn save(&self, path: &Path) {
+        // The figure faces -x: ahead is -x, its right +y. The origin is on the ground between its feet.
+        let g = |p: &Vec3| vec3(-p.y, p.x, p.z);
+        let (o, k) = PUT.with(|p| p.get());
+        let mut f =
+            std::io::BufWriter::with_capacity(1 << 20, std::fs::File::create(path).unwrap());
+        for p in &self.p {
+            let p = g(&((*p - o) * k));
+            writeln!(f, "v {:.5} {:.5} {:.5}", p.x, p.y, p.z).unwrap();
+        }
+        for u in &self.uv {
+            writeln!(f, "vt {:.3} {:.3}", u[0], u[1]).unwrap();
+        }
+        for n in &self.n {
+            let n = g(n);
+            writeln!(f, "vn {:.3} {:.3} {:.3}", n.x, n.y, n.z).unwrap();
+        }
+        for t in &self.t {
+            let [a, b, c] = t.map(|i| i + 1);
+            writeln!(f, "f {a}/{a}/{a} {b}/{b}/{b} {c}/{c}/{c}").unwrap();
+        }
+    }
 }
-
-/// The surface where f is 0, in cells `h` wide: one place in each cell it runs through.
-fn net(f: &(dyn Fn(Vec3) -> f64 + Sync), lo: Vec3, hi: Vec3, h: f64) -> Mesh {
-    let n = |a: f64, b: f64| ((b - a) / h).ceil() as usize + 1;
-    let (nx, ny, nz) = (n(lo.x, hi.x), n(lo.y, hi.y), n(lo.z, hi.z));
-    let at = |x: usize, y: usize, z: usize| lo + vec3(x as f64, y as f64, z as f64) * h;
-    let cores = std::thread::available_parallelism().map_or(4, |c| c.get());
-    let mut v = vec![0f32; nx * ny * nz];
-    let deep = nz.div_ceil(cores);
-    std::thread::scope(|s| {
-        for (c, part) in v.chunks_mut(deep * nx * ny).enumerate() {
-            s.spawn(move || {
-                for (i, o) in part.iter_mut().enumerate() {
-                    let i = i + c * deep * nx * ny;
-                    *o = f(at(i % nx, i / nx % ny, i / nx / ny)) as f32;
-                }
+/// Loop's subdivision, once: four triangles for each, on a rounder surface.
+fn finer(p: &[Vec3], extra: &[Vec3], t: &[[u32; 3]]) -> (Vec<Vec3>, Vec<Vec3>, Vec<[u32; 3]>) {
+    let mut e: HashMap<(u32, u32), (u32, Vec<u32>)> = HashMap::new();
+    let mut order = vec![];
+    for q in t {
+        for k in 0..3 {
+            let (a, b, o) = (q[k], q[(k + 1) % 3], q[(k + 2) % 3]);
+            let key = (a.min(b), a.max(b));
+            let s = e.entry(key).or_insert_with(|| {
+                order.push(key);
+                (0, vec![])
             });
+            s.1.push(o);
         }
-    });
-    let g = |x: usize, y: usize, z: usize| v[(z * ny + y) * nx + x] as f64;
-    let mut m = Mesh::default();
-    let mut id = vec![u32::MAX; nx * ny * nz];
-    for z in 0..nz - 1 {
-        for y in 0..ny - 1 {
-            for x in 0..nx - 1 {
-                let (mut sum, mut many) = (vec3(0.0, 0.0, 0.0), 0.0);
-                for (a, b) in [
-                    (0, 1),
-                    (2, 3),
-                    (4, 5),
-                    (6, 7),
-                    (0, 2),
-                    (1, 3),
-                    (4, 6),
-                    (5, 7),
-                    (0, 4),
-                    (1, 5),
-                    (2, 6),
-                    (3, 7),
-                ] {
-                    let c = |i: usize| (x + (i & 1), y + (i >> 1 & 1), z + (i >> 2));
-                    let ((x0, y0, z0), (x1, y1, z1)) = (c(a), c(b));
-                    let (p, q) = (g(x0, y0, z0), g(x1, y1, z1));
-                    if (p < 0.0) != (q < 0.0) {
-                        sum = sum + mix3(at(x0, y0, z0), at(x1, y1, z1), p / (p - q));
-                        many += 1.0;
-                    }
-                }
-                if many > 0.0 {
-                    let p = sum * (1.0 / many);
-                    let e = 0.6 * h;
-                    let d = |a: Vec3| f(p + a * e) - f(p - a * e);
-                    let n = vec3(
-                        d(vec3(1.0, 0.0, 0.0)),
-                        d(vec3(0.0, 1.0, 0.0)),
-                        d(vec3(0.0, 0.0, 1.0)),
-                    );
-                    id[(z * ny + y) * nx + x] = m.point(p, n.normalized());
+    }
+    let n = p.len();
+    let (mut sum, mut many) = (vec![vec3(0.0, 0.0, 0.0); n], vec![0usize; n]);
+    for k in &order {
+        let (a, b) = (k.0 as usize, k.1 as usize);
+        sum[a] = sum[a] + p[b];
+        sum[b] = sum[b] + p[a];
+        many[a] += 1;
+        many[b] += 1;
+    }
+    let mut q: Vec<Vec3> = (0..n)
+        .map(|i| {
+            let m = many[i].max(1) as f64;
+            let b = (0.625 - (0.375 + 0.25 * (std::f64::consts::TAU / m).cos()).powi(2)) / m;
+            p[i] * (1.0 - m * b) + sum[i] * b
+        })
+        .collect();
+    let mut x = extra.to_vec();
+    for k in &order {
+        let (a, b) = (k.0 as usize, k.1 as usize);
+        let s = e.get_mut(k).unwrap();
+        s.0 = q.len() as u32;
+        q.push(if s.1.len() == 2 {
+            (p[a] + p[b]) * 0.375 + (p[s.1[0] as usize] + p[s.1[1] as usize]) * 0.125
+        } else {
+            (p[a] + p[b]) * 0.5
+        });
+        x.push((extra[a] + extra[b]) * 0.5);
+    }
+    let g = |a: u32, b: u32| e[&(a.min(b), a.max(b))].0;
+    let mut out = vec![];
+    for &[a, b, c] in t {
+        let (d, f, h) = (g(a, b), g(b, c), g(c, a));
+        out.extend([[a, d, h], [d, b, f], [h, f, c], [d, f, h]]);
+    }
+    (q, x, out)
+}
+/// Where a place of the cut suit is on its limb: side (0, 1), kind (0 thigh, 1 shin, 2 upper, 3 fore,
+/// 4 trunk), along 0 to 1, and which way round: out (1 outside), ahead.
+fn chart(p: Vec3, on: usize) -> (usize, usize, f64, f64, f64) {
+    let b = pose(0.0);
+    for s in 0..2 {
+        let k = if s == 0 { -1.0 } else { 1.0 };
+        for (kind, bone, way, l) in [
+            (0, thigh(s), leg_way(s), THIGH),
+            (1, shin(s), leg_way(s), SHIN),
+            (2, upper(s), arm_way(s), UPPER),
+            (3, fore(s), arm_way(s), FORE),
+        ] {
+            if bone != on {
+                continue;
+            }
+            let q = p - b[bone].at;
+            let h = q.dot(way);
+            let r = (q - way * h).normalized();
+            let out = vec3(k, 0.0, 0.0) - way * (k * way.x);
+            return (s, kind, h / l, r.dot(out.normalized()), r.y);
+        }
+    }
+    (0, 4, p.z, p.x, p.y)
+}
+thread_local! { static PUT: std::cell::Cell<(Vec3, f64)> = const { std::cell::Cell::new((vec3(0.0, 0.0, 0.0), 1.0)) }; }
+/// The net of the cloth is 11 mm wide, and it settles for 450 steps.
+pub fn write(to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    let c = crate::cloth::wear(0.011, 450);
+    let b = pose(1.0);
+    let (p, cut, t) = finer(&c.worn, &c.cut, &c.t);
+    // The bone of a new place: that of the nearest old one, found along with it.
+    let mut on: Vec<(usize, f64)> = c.on.clone();
+    on.resize(p.len(), (usize::MAX, 0.0));
+    for (k, q) in t.iter().enumerate() {
+        if k % 4 != 3 {
+            let o = q.iter().find(|i| (**i as usize) < c.on.len()).unwrap();
+            let o = c.on[*o as usize];
+            for i in q {
+                if on[*i as usize].0 == usize::MAX {
+                    on[*i as usize] = o;
                 }
             }
         }
     }
-    let cell = |x: usize, y: usize, z: usize| id[(z * ny + y) * nx + x];
-    for z in 1..nz - 1 {
-        for y in 1..ny - 1 {
-            for x in 1..nx - 1 {
-                let a = g(x, y, z) < 0.0;
-                let four = [
-                    (
-                        g(x + 1, y, z) < 0.0,
-                        [
-                            cell(x, y - 1, z - 1),
-                            cell(x, y, z - 1),
-                            cell(x, y, z),
-                            cell(x, y - 1, z),
-                        ],
-                    ),
-                    (
-                        g(x, y + 1, z) < 0.0,
-                        [
-                            cell(x - 1, y, z - 1),
-                            cell(x - 1, y, z),
-                            cell(x, y, z),
-                            cell(x, y, z - 1),
-                        ],
-                    ),
-                    (
-                        g(x, y, z + 1) < 0.0,
-                        [
-                            cell(x - 1, y - 1, z),
-                            cell(x, y - 1, z),
-                            cell(x, y, z),
-                            cell(x - 1, y, z),
-                        ],
-                    ),
-                ];
-                for (b, [i, j, k, l]) in four {
-                    if a != b {
-                        let (j, l) = if a { (j, l) } else { (l, j) };
-                        m.t.push([i, j, k]);
-                        m.t.push([i, k, l]);
+    let mut suit = Skin { p, n: vec![], uv: vec![], t };
+    suit.face();
+    let n = suit.p.len();
+    // Seams, small creases, dust and panels.
+    let mut red = vec![0.0f64; n];
+    let mut dark = vec![0.0f64; n];
+    let mut caked = vec![0.0f64; n];
+    for i in 0..n {
+        let q = cut[i];
+        let (s, kind, u, out, ahead) = chart(q, on[i].0);
+        let line = |x: f64, w: f64| (-(x / w).powi(2)).exp();
+        let mut seam = 0.0f64;
+        let mut grey = 0.0f64;
+        match kind {
+            0 => {
+                seam = seam.max(line((1.0 - out) * 0.5, 0.0006).max(line(u - 0.70, 0.010)));
+            }
+            1 => {
+                seam = seam.max(line((1.0 - out) * 0.5, 0.0006)).max(line(u - 0.34, 0.010));
+                if u < 0.34 && ahead > 0.0 {
+                    grey = ease(0.30, 0.42, ahead);
+                }
+            }
+            2 => {
+                seam = seam
+                    .max(line((1.0 - out) * 0.5, 0.0008))
+                    .max(line(u - 0.36, 0.014))
+                    .max(line(u - 0.50, 0.014));
+                red[i] = ease(0.0, 0.02, 0.055 - (u - 0.43).abs());
+            }
+            3 => {
+                seam = seam.max(line((1.0 - out) * 0.5, 0.0008)).max(line(u - 0.30, 0.014));
+            }
+            _ => {
+                seam = seam
+                    .max(line(q.z - 1.035, 0.003))
+                    .max(line(q.x, 0.003) * ease(1.12, 1.10, q.z));
+            }
+        }
+        if kind == 0 && u > 0.70 && ahead > 0.0 {
+            grey = grey.max(ease(0.30, 0.42, ahead));
+        }
+        let _ = s;
+        dark[i] = crate::cloth::strapped(q, on[i]);
+        let small = 0.0011 * noise(q.x * 34.0, q.y * 34.0, q.z * 52.0);
+        suit.p[i] = suit.p[i] + suit.n[i] * (small - 0.0013 * seam);
+        // Dust: low on the legs, at the seat and the elbows, and in the creases.
+        let z = suit.p[i].z;
+        let blot = 0.5 + 0.5 * rough(q.x * 9.0, q.y * 9.0, q.z * 9.0, 4) * 1.6;
+        let dust = (0.55 * ease(0.95, 0.30, z) * blot + 0.16 * blot + 0.12 * seam).clamp(0.0, 1.0);
+        suit.uv.push([0.02 + 0.96 * dust, 0.02 + 0.96 * grey]);
+        // Snow that has stuck to the shins.
+        caked[i] = ease(0.56, 0.32, z) * 1.25 - 0.80
+            + 0.75 * rough(suit.p[i].x * 17.0, suit.p[i].y * 17.0, z * 17.0, 3)
+            + 0.15 * suit.n[i].z;
+    }
+    let bands = |m: &Vec<f64>, up: f64, s: &Skin| -> Skin {
+        let mut x = s.only(|t| t.iter().any(|i| m[*i] > 0.02));
+        // Its places again, raised where it is whole and sunk at its edge.
+        let mut of = vec![];
+        {
+            let mut to = vec![false; s.p.len()];
+            for t in &s.t {
+                if t.iter().any(|i| m[*i as usize] > 0.02) {
+                    for i in t {
+                        if !to[*i as usize] {
+                            to[*i as usize] = true;
+                            of.push(*i as usize);
+                        }
                     }
                 }
             }
         }
-    }
-    m
-}
-
-/// The way that was walked, `s` metres before the end: where, and which way it leads.
-fn way(s: f64) -> ([f64; 2], [f64; 2]) {
-    let (ax, ay) = ahead();
-    let bend = 0.055;
-    // Straight at the end, then ever more to the right.
-    let (u, v) = (-s + 0.0010 * s * s * s, bend * s * s);
-    let (du, dv) = (1.0 - 0.0030 * s * s, -2.0 * bend * s);
-    let l = du.hypot(dv);
-    let (x, y) = (ax * u + ay * v, ay * u - ax * v);
-    ([AT[0] + x * ONE, AT[1] + y * ONE], [(ax * du + ay * dv) / l, (ay * du - ax * dv) / l])
-}
-/// How much lower the powder is for having been walked on; less than 0 where it was
-/// pushed up.
-pub fn prints(x: f64, y: f64) -> f64 {
-    if (x - AT[0]).hypot(y - AT[1]) > 16.0 * ONE {
-        return 0.0;
-    }
-    static ALL: std::sync::OnceLock<Vec<[f64; 5]>> = std::sync::OnceLock::new();
-    let all = ALL.get_or_init(|| {
-        let mut dice = Dice(12);
-        let mut all = Vec::new();
-        let (ax, ay) = ahead();
-        // Where it stands now.
-        for s in [-1.0, 1.0] {
-            let a = joints(s)[2];
-            let (u, v) = (a.y + 0.05, a.x);
-            all.push([
-                AT[0] + (ax * u + ay * v) * ONE,
-                AT[1] + (ay * u - ax * v) * ONE,
-                ax,
-                ay,
-                1.0,
-            ]);
+        for (k, i) in of.iter().enumerate() {
+            x.p[k] = s.p[*i] + s.n[*i] * ((up + 0.003) * m[*i].min(1.0) - 0.003);
         }
-        let mut s = 0.62;
-        let mut side = 1.0;
-        while s < 13.0 {
-            let (p, w) = way(s);
-            let off = side * dice.within(0.12, 0.17);
-            let t = side * -0.12 + dice.within(-0.1, 0.1);
-            let (sn, c) = t.sin_cos();
-            all.push([
-                p[0] + w[1] * off * ONE,
-                p[1] - w[0] * off * ONE,
-                w[0] * c - w[1] * sn,
-                w[1] * c + w[0] * sn,
-                dice.within(0.8, 1.15),
-            ]);
-            s += dice.within(0.58, 0.74);
-            side = -side;
-        }
-        all
-    });
-    let mut deep = 0.0f64;
-    let mut up = 0.0f64;
-    for [px, py, wx, wy, much] in all {
-        let (dx, dy) = ((x - px) / ONE, (y - py) / ONE);
-        if dx.hypot(dy) > 0.7 {
-            continue;
-        }
-        let (u, v) = (dx * wx + dy * wy, dx * wy - dy * wx);
-        let wave = 0.008 * rough(dx * 5.0 + px * 90.0, dy * 5.0, 1.0, 2);
-        // Off the edge of the sole, which is narrower at the heel.
-        let half = 0.075 - 0.012 * ease(0.05, -0.12, u);
-        let (a, b) = ((u.abs() - 0.105).max(0.0), v);
-        let d = a.hypot(b) - half + wave;
-        deep = deep.max(SUNK * much * ease(0.030, -0.030, d));
-        let e = (d - 0.065) / 0.07;
-        up = up.max(0.024 * much * (-e * e).exp());
-    }
-    (deep - up * (1.0 - ease(0.0, 0.05, deep))) * ONE
-}
-
-pub fn write(
-    folder: &Path,
-    at: [f64; 2],
-    ground: &dyn Fn(f64, f64) -> f64,
-) -> std::io::Result<Vec<String>> {
-    let to = folder.join("astronaut");
-    std::fs::create_dir_all(&to)?;
-    let (ax, ay) = ahead();
-    // The ground as it was before the prints.
-    let z = ground(at[0], at[1]) + prints(at[0], at[1]) - SUNK * ONE;
-    let put = |p: Vec3| {
-        vec3(
-            at[0] + (ay * p.x + ax * p.y) * ONE,
-            at[1] + (ay * p.y - ax * p.x) * ONE,
-            z + p.z * ONE,
-        )
+        x.face();
+        x
     };
-    type Part = (&'static str, &'static str, fn(Vec3) -> f64, [f64; 6], f64);
-    let parts: [Part; 9] = [
-        ("suit", "suit", suit, [-0.60, -0.32, 0.02, 0.62, 0.36, 1.62], 0.005),
-        ("boots", "suit boots", boots, [-0.38, -0.24, -0.03, 0.46, 0.34, 0.30], 0.005),
-        ("rings", "suit rings", rings, [-0.56, -0.20, 0.80, 0.58, 0.20, 1.61], 0.0045),
-        ("bands", "suit red", bands, [-0.56, -0.24, 0.55, 0.56, 0.28, 1.50], 0.005),
-        ("helmet", "suit helmet", helmet, [-0.22, -0.24, 1.50, 0.22, 0.24, 1.96], 0.005),
-        ("visor", "suit visor", visor, [-0.20, -0.22, 1.52, 0.20, 0.24, 1.93], 0.005),
-        ("pack", "suit pack", pack, [-0.24, -0.46, 0.90, 0.24, -0.12, 1.68], 0.005),
-        ("fittings", "suit rings", fittings, [-0.30, -0.46, 1.02, 0.30, 0.20, 1.73], 0.0045),
-        ("", "", suit, [0.0; 6], 1.0),
+    suit.face();
+    let red = bands(&red, 0.0022, &suit);
+    let straps = bands(&dark, 0.0050, &suit);
+    let stuck: Vec<f64> = caked.iter().map(|c| ease(0.0, 0.30, *c)).collect();
+    let snow = bands(&stuck, 0.011, &suit);
+    // The hard parts, each in its bone's axes.
+    type Part<'a> = (&'static str, usize, Box<dyn Fn(Vec3) -> f64 + Sync>, [f64; 6], f64);
+    let mut parts: Vec<Part> = vec![
+        (
+            "shell",
+            HEAD,
+            Box::new(crate::hard::helmet),
+            [-0.19, -0.19, -0.03, 0.19, 0.21, 0.34],
+            0.003,
+        ),
+        (
+            "visor",
+            HEAD,
+            Box::new(crate::hard::visor),
+            [-0.17, -0.17, -0.03, 0.17, 0.20, 0.33],
+            0.003,
+        ),
+        ("metal", HEAD, Box::new(crate::hard::pods), [-0.20, -0.11, 0.10, 0.20, 0.05, 0.28], 0.002),
+        (
+            "metal",
+            TORSO,
+            Box::new(crate::hard::neck),
+            [-0.17, -0.17, 0.44, 0.17, 0.19, 0.55],
+            0.0025,
+        ),
+        (
+            "pack",
+            TORSO,
+            Box::new(crate::hard::pack),
+            [-0.23, -0.33, -0.10, 0.23, -0.11, 0.57],
+            0.003,
+        ),
+        (
+            "dark",
+            TORSO,
+            Box::new(crate::hard::frame),
+            [-0.20, -0.31, -0.11, 0.20, -0.08, 0.60],
+            0.003,
+        ),
+        ("dark", TORSO, Box::new(crate::hard::hoses), [-0.30, -0.24, 0.0, 0.30, 0.22, 0.24], 0.003),
+        ("dark", TORSO, Box::new(crate::hard::chest), [-0.10, 0.12, 0.12, 0.10, 0.23, 0.27], 0.003),
     ];
-    let mut all = Vec::new();
-    for (name, of, f, b, h) in parts {
-        if name.is_empty() {
-            continue;
-        }
-        let mut m = net(&f, vec3(b[0], b[1], b[2]), vec3(b[3], b[4], b[5]), h);
-        for p in &mut m.p {
-            *p = put(*p);
-        }
-        for n in &mut m.n {
-            *n = vec3(ay * n.x + ax * n.y, ay * n.y - ax * n.x, n.z);
-        }
-        m.save(&to.join(format!("{name}.obj")))?;
-        all.push(format!(r#"{{"name":"astronaut {name}","shape":{{"obj":"astronaut/{name}.obj"}},"material":"{of}"}}"#));
+    let head = b[TORSO].local(b[HEAD].world(CRANE));
+    parts.push((
+        "straps",
+        TORSO,
+        Box::new(move |p| crate::hard::bellows(p, head)),
+        [-0.17, -0.22, 0.42, 0.17, 0.19, 0.68],
+        0.0025,
+    ));
+    for s in 0..2 {
+        let k = if s == 0 { -1.0 } else { 1.0 };
+        let bx = if s == 0 {
+            [-0.24, -0.10, -0.25, 0.10, 0.14, 0.06]
+        } else {
+            [-0.10, -0.10, -0.25, 0.24, 0.14, 0.06]
+        };
+        parts.push(("glove", hand(s), Box::new(move |p| crate::hard::glove(p, s)), bx, 0.0022));
+        let bx = [-0.13, -0.09, -0.06, 0.13, 0.09, 0.15];
+        parts.push((
+            "glove",
+            fore(s),
+            Box::new(move |p| crate::hard::gauntlet(p - arm_way(s) * FORE, s)),
+            [bx[0] + k * 0.170, bx[1], bx[2] - 0.203, bx[3] + k * 0.170, bx[4], bx[5] - 0.203],
+            0.0025,
+        ));
+        parts.push((
+            "metal",
+            fore(s),
+            Box::new(move |p| crate::hard::cuff(p - arm_way(s) * FORE, s)),
+            [bx[0] + k * 0.170, bx[1], bx[2] - 0.203, bx[3] + k * 0.170, bx[4], bx[5] - 0.203],
+            0.0022,
+        ));
+        parts.push((
+            "boots",
+            foot(s),
+            Box::new(crate::hard::boot),
+            [-0.12, -0.15, -0.13, 0.12, 0.24, 0.20],
+            0.003,
+        ));
+        parts.push((
+            "dark",
+            foot(s),
+            Box::new(crate::hard::sole),
+            [-0.09, -0.15, -0.13, 0.09, 0.25, -0.07],
+            0.003,
+        ));
     }
-    Ok(all)
-}
-pub fn materials() -> String {
-    r#""suit":{"matte":{"color":{"rgb":[0.80,0.80,0.79]}}},"suit pack":{"matte":{"color":{"rgb":[0.20,0.21,0.23]}}},"suit boots":{"matte":{"color":{"rgb":[0.42,0.43,0.45]}}},"suit rings":{"glossy":{"color":{"rgb":[0.30,0.31,0.33]},"index":1.5,"roughness":0.25}},"suit red":{"matte":{"color":{"rgb":[0.55,0.03,0.02]}}},"suit helmet":{"glossy":{"color":{"rgb":[0.95,0.95,0.95]},"index":1.5,"roughness":0.08}},"suit visor":{"metal":{"kind":"gold","roughness":0.02}}"#.into()
+    let mut made: Vec<(&str, Skin)> = vec![];
+    for (name, bone, f, x, h) in parts {
+        let m = crate::nets::net(&*f, vec3(x[0], x[1], x[2]), vec3(x[3], x[4], x[5]), h);
+        let mut s = Skin::of(m);
+        for p in &mut s.p {
+            *p = b[bone].world(*p);
+        }
+        for n in &mut s.n {
+            *n = b[bone].turn.mul(*n);
+        }
+        for (i, u) in s.uv.iter_mut().enumerate() {
+            let (p, n) = (s.p[i], s.n[i]);
+            let blot = 0.5 + 0.8 * rough(p.x * 9.0, p.y * 9.0, p.z * 9.0, 4);
+            *u = [(0.12 + 0.35 * blot * ease(1.2, 0.8, p.z) + 0.10 * n.z).clamp(0.02, 0.98), 0.02];
+        }
+        match made.iter_mut().find(|m| m.0 == name) {
+            Some(m) => m.1.add(s),
+            None => made.push((name, s)),
+        }
+    }
+    let top = made.iter().flat_map(|m| m.1.p.iter()).fold(0.0f64, |a, p| a.max(p.z));
+    let (l, r) = (b[foot(0)].at, b[foot(1)].at);
+    let mid = vec3((l.x + r.x) * 0.5, (l.y + r.y) * 0.5, 0.0);
+    PUT.with(|p| p.set((mid, 1.0)));
+    let at = |p: Vec3, toe: f64| {
+        let q = p - mid;
+        format!(r#"{{"at":[{:.3},{:.3}],"toe_degrees":{toe}}}"#, -q.y, q.x)
+    };
+    std::fs::write(
+        to.join("feet.json"),
+        format!(r#"{{"left":{},"right":{}}}"#, at(l, 27.0), at(r, -14.0)),
+    )
+    .unwrap();
+    suit.save(&to.join("suit.obj"));
+    red.save(&to.join("band.obj"));
+    snow.save(&to.join("snow.obj"));
+    made.iter_mut().find(|m| m.0 == "straps").unwrap().1.add(straps);
+    // Snow heaved up where the legs went in, SUNK over the soles: a rim and clods round each, open to where it came from.
+    {
+        const SUNK: f64 = 0.36;
+        let k = 1.0;
+        let legs: Vec<(Vec3, Vec3)> = (0..2)
+            .map(|s| {
+                let (a, c) = (b[foot(s)].at, b[shin(s)].at);
+                let t = (SUNK * k - a.z) / (c.z - a.z);
+                let q = a + (c - a) * t;
+                let back = if s == 0 { vec3(0.05, -0.17, 0.0) } else { vec3(0.0, -0.05, 0.0) };
+                (vec3(q.x, q.y, 0.0), vec3(q.x, q.y, 0.0) + back)
+            })
+            .collect();
+        let n = 420usize;
+        let half = 0.80;
+        let mut dice = Dice(5);
+        let clods: Vec<(f64, f64, f64)> = (0..90)
+            .map(|_| {
+                let l = legs[dice.below(2)].0;
+                let (a, r) =
+                    (dice.within(0.0, std::f64::consts::TAU), 0.17 + 0.13 * dice.bell().abs());
+                (l.x + r * a.cos(), l.y + r * a.sin(), 0.007 + 0.018 * dice.unit().powi(3))
+            })
+            .collect();
+        let mut at = vec![];
+        for j in 0..n {
+            for i in 0..n {
+                let g = |i: usize| (i as f64 / (n - 1) as f64 * 2.0 - 1.0) * half;
+                let (x, y) = (mid.x + g(i), mid.y + g(j));
+                let q = vec3(x, y, 0.0);
+                let wob =
+                    0.030 * noise(x * 7.0, y * 7.0, 2.0) + 0.007 * noise(x * 19.0, y * 19.0, 5.0);
+                let mut z = -9.0f64;
+                let mut hole = 0.0f64;
+                for (a, c) in &legs {
+                    let d = crate::solids::limb(q, *a, *c, 0.0, 0.0).0 + wob;
+                    let e = (d - 0.20) / 0.065;
+                    let much = 0.75 + 0.6 * noise(x * 5.0 + 3.0, y * 5.0, 9.0);
+                    z = z.max(0.040 * much.max(0.15) * (-e * e).exp());
+                    hole = hole.max(ease(0.165, 0.10, d) * 0.055);
+                }
+                z -= hole;
+                for (cx, cy, r) in &clods {
+                    let d2 = (x - cx).powi(2) + (y - cy).powi(2);
+                    if d2 < r * r {
+                        z += (r * r - d2).sqrt() * 0.7;
+                    }
+                }
+                z += 0.004 * rough(x * 30.0, y * 30.0, 1.0, 3) * ease(0.5, 0.3, g(i).hypot(g(j)));
+                // It dips under the ground's own snow at its edge.
+                let far = g(i).hypot(g(j)) + 0.05 * noise(x * 4.0, y * 4.0, 0.0);
+                z -= 0.03 * ease(0.36, 0.62, far) + 0.0;
+                at.push(vec3(x, y, SUNK * k + z * k));
+            }
+        }
+        let m = Mesh::sheet(at, n);
+        let s = Skin::of(m);
+        let near =
+            s.only(|t| t.iter().all(|i| (s.p[*i].x - mid.x).hypot(s.p[*i].y - mid.y) < 0.74));
+        near.save(&to.join("heaved.obj"));
+    }
+    for (name, s) in &made {
+        s.save(&to.join(format!("{name}.obj")));
+    }
+    let k = b[HEAD].world(CRANE);
+    eprintln!(
+        "top {top:.3}, helmet at {:.3} {:.3} {:.3}, suit {} triangles",
+        k.x,
+        k.y,
+        k.z,
+        suit.t.len()
+    );
+    for s in 0..2 {
+        let f = b[foot(s)].at;
+        eprintln!("foot {s}: {:.3} {:.3} {:.3}", f.x, f.y, f.z);
+    }
 }
